@@ -14,7 +14,15 @@ Use 64-bit Windows 10/11 with write access to the instance. Sign in to GitHub, o
 2. Choose Google for a small online test without a key, or configure DeepL / OpenRouter in settings with the corresponding API key. For OpenRouter choose a model. For local generation configure KoboldCPP and a compatible model. Disable Google fallback for local-only work. Remote providers receive text and may bill you. Keep `settings.ini` private.
 3. Start with **Mods (.jar)** and a new pack name. Review the log before adding books, manuals or quests (FTB / KubeJS / SNBT). Check a sample containing formatting codes and placeholders. Rejected or unsupported text can remain English.
 4. Open **Options → Resource Packs** in Minecraft. Enable `resourcepacks/<name>.zip`, move it above conflicting packs and select the target game language. For another instance copy the ZIP without extracting it. Data packs under `config/openloader/data/` need a compatible loader such as OpenLoader; these are not client resource packs.
-5. Run again from the same writable directory to reuse `cache.json` and `ai_cache.json`. Use `dictionary.json` for terminology. For a fresh test close the app, back up and move the cache files aside. Check the newest output name: existing ZIPs may cause a numbered filename.
+5. Run again from the same writable directory to reuse `cache.json` and `ai_cache.json`. Use `dictionary.json` for terminology. Check the newest output name: existing ZIPs may cause a numbered filename.
+
+## Local LLM tests
+
+Start the local server on `localhost:5001` with one model listed by `/v1/models`. Restart the job after switching models. Ambiguous model IDs disable disk reuse for that service. Cache entries are isolated by engine, model, prompt, context, language and source including protected tokens. Old unscoped entries remain on disk but are not trusted as model-specific results.
+
+For an in-memory run use PowerShell: `$env:MINEAI_CLEAN_CACHE='1'; .\MineAI_Translator.exe`. Remove the variable before restarting for normal caching. To supply Russian hints set `MINEAI_MC_LANG_DIR` to a directory with matching `en_us.json` and `ru_ru.json` from your game version. Up to 12 relevant terms are sent with the batch; English → Russian entries in `dictionary.json` take priority. Hints do not guarantee inflection. Without game files translation still works.
+
+Known mod names and technical shortcuts are kept. Blank continuations and their preceding lines are retried separately. The log separates engine results, fallback, cache, preserved originals and failures. Retries are additional requests, not additional lines.
 
 ## Compatibility and limits
 

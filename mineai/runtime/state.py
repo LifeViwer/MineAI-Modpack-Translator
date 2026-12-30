@@ -18,6 +18,7 @@ class JobSnapshot:
     cached_strings: int = 0
     fallback_strings: int = 0
     protected_strings: int = 0
+    retry_requests: int = 0
 
 
 @dataclass
@@ -35,6 +36,7 @@ class JobState:
     cached_strings: int = 0
     fallback_strings: int = 0
     protected_strings: int = 0
+    retry_requests: int = 0
 
     _lock: threading.RLock = field(default_factory=threading.RLock, repr=False)
     _condition: threading.Condition = field(init=False, repr=False)
@@ -54,7 +56,7 @@ class JobState:
         self.failed_strings = 0
         self.cached_strings = 0
         self.fallback_strings = 0
-        self.protected_strings = 0
+        self.protected_strings = self.retry_requests = 0
 
     def reset_progress(self) -> None:
         with self._lock:
@@ -126,7 +128,7 @@ class JobState:
             self.failed_strings = 0
             self.cached_strings = 0
             self.fallback_strings = 0
-            self.protected_strings = 0
+            self.protected_strings = self.retry_requests = 0
 
     def increment_translated(self, count: int = 1) -> None:
         with self._lock:
@@ -147,6 +149,10 @@ class JobState:
     def mark_fallback(self, count: int = 1) -> None:
         with self._lock:
             self.fallback_strings += count
+
+    def mark_retry(self, count: int = 1) -> None:
+        with self._lock:
+            self.retry_requests += count
 
     def mark_protected(self, count: int = 1) -> None:
         with self._lock:
@@ -181,6 +187,7 @@ class JobState:
                 cached_strings=self.cached_strings,
                 fallback_strings=self.fallback_strings,
                 protected_strings=self.protected_strings,
+                retry_requests=self.retry_requests,
             )
 
     # ------------------------------------------------------------------
@@ -194,7 +201,7 @@ class JobState:
         remaining = snapshot.total_strings - snapshot.translated_strings
         if remaining <= 0:
             return "завершается..." if snapshot.is_running else "готово"
-        rate = snapshot.translated_strings / elapsed
+        rate = (snapshot.translated_strings - snapshot.cached_strings - snapshot.protected_strings) / elapsed
         if rate <= 0:
             return "расчёт..."
         seconds = remaining / rate

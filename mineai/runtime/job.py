@@ -94,6 +94,8 @@ class TranslationJob:
             self.state.mark_cached(count)
         elif name == "fallback":
             self.state.mark_fallback(count)
+        elif name == "retry":
+            self.state.mark_retry(count)
         elif name == "protected":
             self.state.mark_protected(count)
 
@@ -359,7 +361,14 @@ class TranslationJob:
             self.on_log("\n🛑 ОСТАНОВЛЕНО.", "red")
             self.on_status("Остановлено", self.state.line_progress())
         else:
-            failed_strings = self.state.snapshot().failed_strings
+            stats = self.state.snapshot()
+            failed_strings = stats.failed_strings
+            self.on_log(
+                f"Переведено движком: {stats.ok_strings - stats.fallback_strings} | "
+                f"Google fallback: {stats.fallback_strings} | Кеш: {stats.cached_strings} | "
+                f"Сохранено: {stats.protected_strings} | Ошибки: {failed_strings} | "
+                f"Повторные запросы: {stats.retry_requests}", "cyan",
+            )
             if failed_files or failed_strings:
                 details: list[str] = []
                 if failed_files:
