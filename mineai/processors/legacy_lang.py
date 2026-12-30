@@ -8,7 +8,8 @@ _ADAPTER = LegacyLangAdapter()
 
 
 def matches(path: str) -> bool:
-    return (path.endswith('.lang') and os.getenv('MINEAI_FORMATKIT_LEGACY_LANG') == '1'
+    return (path.startswith('assets/') and path.endswith('.lang')
+            and os.getenv('MINEAI_FORMATKIT_LEGACY_LANG') == '1'
             and _ADAPTER.matches(path))
 
 

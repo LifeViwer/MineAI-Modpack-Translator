@@ -97,6 +97,21 @@ class LegacyLangTests(unittest.TestCase):
         with zipfile.ZipFile(self.jar) as archive:
             self.assertNotIn(TARGET, archive.namelist())
 
+    def test_only_asset_locales_are_counted_and_exported(self):
+        self.create('item.name=Hello world')
+        with zipfile.ZipFile(self.jar, 'a') as archive:
+            for prefix in ('', 'overrides/'):
+                for path in ('config/gendustry/bees.en_US.lang', 'resources/contenttweaker/lang/en_us.lang'):
+                    archive.writestr(prefix + path, 'other=Hello world')
+        self.assertEqual(self.estimate(), 1)
+        writer = PackWriter(self.root, 'demo', '1.12.2', 'Русский')
+        try:
+            self.process(writer)
+        finally:
+            rp, _ = writer.close()
+        with zipfile.ZipFile(rp) as archive:
+            self.assertEqual([p for p in archive.namelist() if p.endswith('.lang')], [TARGET])
+
     def test_invalid_forge_source_never_falls_back(self):
         self.create('#PARSE_ESCAPES\nx=Hello\ny=bad\\uZZZZ\n')
         self.assertEqual(self.estimate(), 0)
