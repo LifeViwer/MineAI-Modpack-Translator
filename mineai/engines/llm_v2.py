@@ -202,7 +202,8 @@ class BatchLlmEngine(_base.BatchLlmEngine):
                     end += 1
                 chunk = keys[index:end]
 
-            failed = self._translate_chunk(chunk, items, target_lang, result, callbacks)
+            budget = dict.fromkeys(chunk, min(self.retries, len(_base.RETRY_BATCH_SIZES)))
+            failed = self._translate_chunk(chunk, items, target_lang, result, callbacks, budget)
 
             hopeless = [
                 key for key in failed
@@ -216,7 +217,7 @@ class BatchLlmEngine(_base.BatchLlmEngine):
                 failed = [key for key in failed if key not in hopeless]
 
             active_retries = _base.RETRY_BATCH_SIZES[: self.retries]
-            for retry_number, retry_batch_size in enumerate(active_retries, start=1):
+            for retry_number in range(1, len(active_retries) + 1):
                 if not failed or not callbacks.should_run():
                     break
                 callbacks.on_log(
@@ -225,15 +226,21 @@ class BatchLlmEngine(_base.BatchLlmEngine):
                     "orange",
                 )
                 retry_failed: list[str] = []
-                for retry_index in range(0, len(failed), retry_batch_size):
+                for key in failed:
                     if not callbacks.should_run():
                         break
                     callbacks.wait_if_paused()
                     if not callbacks.should_run():
                         break
-                    subset = failed[retry_index : retry_index + retry_batch_size]
+                    if budget[key] <= 0:
+                        retry_failed.append(key)
+                        continue
+                    budget[key] -= 1
+                    if callbacks.on_metric:
+                        callbacks.on_metric("retry", 1)
+                    subset = [key]
                     retry_failed.extend(
-                        self._translate_chunk(subset, items, target_lang, result, callbacks)
+                        self._translate_chunk(subset, items, target_lang, result, callbacks, budget)
                     )
                 failed = retry_failed
 

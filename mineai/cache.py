@@ -19,13 +19,16 @@ def _normalize_cache_source(text: str) -> str:
 class TranslationCache:
     """Thread-safe translation cache with identity support."""
 
-    def __init__(self, filepath: str) -> None:
+    def __init__(self, filepath: str | None) -> None:
         self.filepath = filepath
         self._data: dict[str, str] = {}
         self._imported_data: dict[str, str] = {}
         self._lock = threading.RLock()
         self._dirty = False
         self._last_saved_count = 0
+        if filepath is None:
+            self.polish_changes = 0
+            return
         self.load_imported_caches()
         self.polish_changes = self.load_and_polish()
 
@@ -175,6 +178,8 @@ class TranslationCache:
                 self._last_saved_count = len(self._data)
 
     def _flush_unlocked(self) -> None:
+        if self.filepath is None:
+            return
         payload = json.dumps(self._data, ensure_ascii=False, indent=2)
         atomic_write_text(self.filepath, payload)
         self._dirty = False
@@ -200,6 +205,8 @@ class TranslationCache:
 
 
 def load_both_caches() -> tuple[TranslationCache, TranslationCache, int]:
+    if os.getenv("MINEAI_CLEAN_CACHE") == "1":
+        return TranslationCache(None), TranslationCache(None), 0
     std = TranslationCache(CACHE_FILE_STD)
     ai = TranslationCache(CACHE_FILE_AI)
     return std, ai, std.polish_changes + ai.polish_changes

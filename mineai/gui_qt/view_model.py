@@ -98,7 +98,8 @@ def stats_from_snapshot(snapshot, *, now: float | None = None, eta_text: str = "
         elapsed = max(0.0, current_time - snapshot.start_time)
     else:
         elapsed = 0.0
-    rate = processed / elapsed * 60.0 if elapsed > 0 and processed > 0 else 0.0
+    engine_lines = max(0, processed - getattr(snapshot, "cached_strings", 0) - getattr(snapshot, "protected_strings", 0))
+    rate = engine_lines / elapsed * 60.0 if elapsed > 0 else 0.0
     remaining = max(0, total - processed)
     return DashboardStats(
         processed=processed,

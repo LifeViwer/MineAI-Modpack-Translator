@@ -143,7 +143,13 @@ def parse_llm_json_response(content: str) -> dict[str, object]:
         text,
     )
 
-    data = json.loads(text)
+    def unique_keys(pairs):
+        values = {}
+        for key, value in pairs:
+            values[key] = None if key in values else value
+        return values
+
+    data = json.loads(text, object_pairs_hook=unique_keys)
     if not isinstance(data, dict):
         raise TypeError("LLM response is not a JSON object")
     return data
@@ -376,6 +382,7 @@ class BatchLlmEngine(TranslationEngine):
         target_lang: dict,
         result: dict[str, str],
         callbacks: EngineCallbacks,
+        retry_budget=None,
     ) -> list[str]:
         PLACEHOLDER_THRESHOLD = 20
         CHUNK_SIZE = 3
@@ -423,7 +430,9 @@ class BatchLlmEngine(TranslationEngine):
                 )
 
                 chunk_ok = False
-                for _attempt in range(2):  # 2 попытки на КАЖДЫЙ чанк
+                for _attempt in range(1 + min(1, self.retries)):
+                    if _attempt and callbacks.on_metric:
+                        callbacks.on_metric("retry", 1)
                     try:
                         content = self._call_api(sub_prompt, self.max_tokens)
                         if not content:
@@ -443,7 +452,9 @@ class BatchLlmEngine(TranslationEngine):
                             chunk_ok = True
                             callbacks.on_log(f"   ✔️ Чанк {sub_idx}/{len(sub_chunks)} переведен", "green")
                             break
-                        if raw:
+                        if raw and _attempt < self.retries and self.retries > 1:
+                            if callbacks.on_metric:
+                                callbacks.on_metric("retry", 1)
                             fixed = repair_markers(
                                 self._call_api, sub_text, raw, self.max_tokens
                             )
@@ -485,6 +496,9 @@ class BatchLlmEngine(TranslationEngine):
                 context=self.context,
                 prompt_type=self.prompt_type,
             )
+            if target_lang["api"] == "ru":
+                from mineai.engines.glossary import hints
+                prompt = hints(payload) + prompt
             callbacks.on_status(f"⏳ {self.label}: пакет {len(normal_keys)}...")
             try:
                 content = self._call_api(prompt, self.max_tokens)
@@ -497,7 +511,20 @@ class BatchLlmEngine(TranslationEngine):
                         f"⚠️ {self.label}: отброшены лишние JSON-ключи — {len(unexpected)}",
                         "yellow",
                     )
+                # A missing or invalid continuation can mean the model joined two lines.
+                # Quarantine both before publishing any result from this chunk.
+                suspect = set()
+                for i, key in enumerate(normal_keys):
+                    value = translated.get(key)
+                    if not isinstance(value, str) or not value.strip():
+                        suspect.add(key)
+                        if (i and payload[normal_keys[i - 1]].rstrip().endswith(',')
+                                and re.match(r'\s*(?:and|or|but)\b', payload[key], re.I)):
+                            suspect.add(normal_keys[i - 1])
                 for key in normal_keys:
+                    if key in suspect:
+                        all_failed.append(key)
+                        continue
                     raw = translated.get(key)
                     if not isinstance(raw, str):
                         all_failed.append(key)
@@ -511,6 +538,13 @@ class BatchLlmEngine(TranslationEngine):
                     raw = _fix_marker_typos(raw, items[key].masked)
                     
                     if not placeholders_match(raw, items[key].masked):
+                        if retry_budget is not None:
+                            if retry_budget[key] <= 0:
+                                all_failed.append(key)
+                                continue
+                            retry_budget[key] -= 1
+                        if callbacks.on_metric:
+                            callbacks.on_metric("retry", 1)
                         fixed = repair_markers(
                             self._call_api, items[key].masked, raw, self.max_tokens
                         )

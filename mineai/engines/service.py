@@ -1,9 +1,12 @@
+import hashlib
+import json
+import requests
 from collections import Counter
 import re
 from typing import Callable
 from mineai.cache import TranslationCache
 from mineai.config import ConfigManager
-from mineai.constants import DEFAULT_OPENROUTER_MODEL
+from mineai.constants import DEFAULT_OPENROUTER_MODEL, KOBOLD_MODELS_URL
 from mineai.engines.base import EngineCallbacks, EngineItem, TranslationEngine
 from mineai.engines.deepl import DeepLEngine
 from mineai.engines.google import GoogleEngine
@@ -14,7 +17,7 @@ from mineai.language_validation import (
     uses_same_latin_script,
 )
 from mineai.text_processing import (
-    PLACEHOLDER_PATTERN,
+    PLACEHOLDER_PATTERN, TERMINOLOGY_FIXES,
     apply_smart_glue,
     is_technical_term,
     mask_protected_fragments,
@@ -46,12 +49,22 @@ def _count_fragment(text: str, fragment: str) -> int:
     return len(re.findall(pattern, text))
 
 
+def _preserve_original(text: str, mod_name: str = "") -> bool:
+    value = text.strip()
+    if value.istitle() and value.isalpha() and value.casefold() == mod_name.casefold():
+        return True
+    return value in {"QuarryPlus", "FastTransferLib", "RebornCore", "BetterF3"} or bool(
+        re.fullmatch(r"FPS\s*/\s*TPS\s*\(Alt\+F3\)|\[#\d+#\]\s*°[CF]|(?:Alt|Ctrl|Shift)\s*\+\s*\[#\d+#\]|"
+                     r"\[#\d+#\](?:\s*/\s*\[#\d+#\]\s*RF|x\s*\[#\d+#\])", value)
+    )
+
+
 def _can_cache_identity(original: str) -> bool:
     """True only for text that is clearly technical and intentionally unchanged."""
     stripped = original.strip()
     if not stripped:
         return False
-    if is_technical_term(stripped):
+    if _preserve_original(stripped) or is_technical_term(stripped):
         return True
     if re.fullmatch(r"[A-Z0-9][A-Z0-9+./_:#-]{0,15}", stripped):
         return True
@@ -127,6 +140,38 @@ class TranslationService:
         self.ai_mode = ai_mode
         self.ai_batch = ai_batch
         self.ai_provider = ai_provider
+
+    def _cache_language(self, engine, lang, context, prompt_type, callbacks):
+        code = lang["api"]
+        if self.engine_name == "google":
+            return "google:" + code
+        if self.engine_name == "deepl":
+            return "deepl:" + code
+        if not isinstance(engine, (KoboldEngine, OpenRouterEngine)):
+            return code
+        from mineai.engines.llm_common import load_prompts
+        from mineai.engines.glossary import glossary
+        if isinstance(engine, OpenRouterEngine):
+            model = (engine.api_url, engine.model)
+        else:
+            if not hasattr(self, "_local_model"):
+                self._local_model = None
+                try:
+                    response = requests.get(KOBOLD_MODELS_URL, timeout=2)
+                    response.raise_for_status()
+                    models = response.json()["data"]
+                    if len(models) == 1 and isinstance(models[0]["id"], str):
+                        self._local_model = models[0]["id"].strip()
+                except (requests.RequestException, ValueError, TypeError, KeyError, IndexError):
+                    pass
+                if not self._local_model:
+                    self.cache = TranslationCache(None)
+                    callbacks.on_log("Модель не определена однозначно: кеш только в памяти", "yellow")
+            model = self._local_model
+        scope = (self.engine_name, self.ai_provider, model, self.ai_mode, prompt_type,
+                 lang["name"], context, load_prompts(), TERMINOLOGY_FIXES, glossary()[1] if code == "ru" else None)
+        digest = hashlib.sha256(json.dumps(scope, sort_keys=True).encode()).hexdigest()
+        return f"llm2:{digest}:{code}"
 
     def _build_engine(
         self, context: str = "", prompt_type: str = "mods"
@@ -222,6 +267,9 @@ class TranslationService:
                         )
             return True, None, identity
 
+        engine = self._build_engine(context, prompt_type)
+        cache_lang = self._cache_language(engine, target_lang, context, prompt_type, callbacks)
+
         def commit(owner_key: str, text: object, source_label: str) -> bool:
             item = pending[owner_key]
             output_keys = tuple(aliases[owner_key])
@@ -244,10 +292,11 @@ class TranslationService:
                 result[key] = text
             accepted.add(owner_key)
             if identity:
-                self.cache.set_identity(target_lang["api"], item.original)
+                self.cache.set_identity(cache_lang, item.original)
                 metric("protected", len(output_keys))
             else:
-                self.cache.set(target_lang["api"], item.original, text)
+                if "Google" not in source_label:
+                    self.cache.set(cache_lang, item.original, text)
                 metric("ok", len(output_keys))
                 if "Google" in source_label:
                     metric("fallback", len(output_keys))
@@ -275,10 +324,15 @@ class TranslationService:
             callbacks.wait_if_paused()
             if smart_glue:
                 text = apply_smart_glue(text)
+            if _preserve_original(text, context if prompt_type == "mods" else ""):
+                result[key] = text
+                bump()
+                metric("protected")
+                continue
             masked, mapping = mask_protected_fragments(text)
             item = EngineItem(key=key, original=text, masked=masked, mapping=mapping)
 
-            hit, is_imported = self.cache.get(target_lang["api"], text)
+            hit, is_imported = self.cache.get(cache_lang, text)
             if hit is not None:
                 valid, reason, _id = validate_candidate(key, item, hit)
                 if valid:
@@ -288,15 +342,14 @@ class TranslationService:
                     else:
                         cached_count += 1
                     bump()
-                    metric("ok")
-                    metric("cached")
+                    metric("protected" if _id else "cached")
                     continue
                 callbacks.on_log(
                     f"⚠️ Запись кэша отброшена для {text[:70]!r}: {reason}",
                     "yellow",
                 )
                 self.cache.discard(
-                    target_lang["api"], text, include_imported=is_imported
+                    cache_lang, text, include_imported=is_imported
                 )
 
             if not masked:
@@ -327,7 +380,6 @@ class TranslationService:
         if not pending or not callbacks.should_run():
             return result
 
-        engine = self._build_engine(context, prompt_type)
         is_ai = self.engine_name not in ("google", "deepl")
         max_chars = self.ai_batch * 100 if is_ai else 999999
         max_ph_per_batch = 20
