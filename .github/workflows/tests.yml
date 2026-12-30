@@ -1,0 +1,88 @@
+name: Tests
+
+on:
+  push:
+    branches: [beta, main]
+  pull_request:
+    branches: [beta, main]
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    name: unit-tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+      - name: Install production dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -r requirements.txt
+      - name: Install Linux Qt runtime libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1
+      - name: Compile sources
+        run: python -m compileall -q mineai mineai_formatkit tests translator.py
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Qt production smoke
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: >-
+          python -c "from PyQt6.QtWidgets import QApplication; from mineai.gui_qt.main_window import TranslatorQtWindow; app = QApplication([]); window = TranslatorQtWindow(); assert window.centralWidget() is not None; window.close(); app.processEvents(); print('Qt production smoke PASS')"
+
+  windows-package:
+    name: windows-package
+    needs: unit-tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+      - name: Build production EXE through build.bat
+        shell: cmd
+        run: build.bat
+      - name: Verify packaged EXE
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "dist\MineAI_Translator.exe")) {
+            throw "dist\MineAI_Translator.exe was not created"
+          }
+          $size = (Get-Item "dist\MineAI_Translator.exe").Length
+          if ($size -lt 1000000) {
+            throw "Packaged EXE is unexpectedly small: $size bytes"
+          }
+          Write-Host "Packaged EXE size $size bytes"
+      - name: Smoke-test packaged GUI
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path 'dist\MineAI_Translator.exe').Path
+          $app = Start-Process $exe -WorkingDirectory $env:RUNNER_TEMP -PassThru
+          try {
+            # PyInstaller onefile launches the actual GUI as a child process.
+            for ($i = 0; $i -lt 60; $i++) {
+              Start-Sleep 1
+              if ($app.HasExited) { throw 'EXE exited during startup' }
+              $gui = Get-Process MineAI_Translator | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -match 'MineAI' -and $_.Responding }
+              if ($gui) { Write-Host 'MineAI window ready'; break }
+            }
+            if (-not $gui) { throw 'No responsive MineAI window' }
+          } finally {
+            if (-not $app.HasExited) { taskkill /PID $app.Id /T /F }
+          }
+      - name: Upload BETAv17 Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: MineAI-Translator-BETAv17-Windows
+          path: dist/MineAI_Translator.exe
+          if-no-files-found: error
+          retention-days: 14

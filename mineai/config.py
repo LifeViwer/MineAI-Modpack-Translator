@@ -1,7 +1,7 @@
 import configparser
-import os
-
+import io
 from mineai.constants import SETTINGS_FILE
+from mineai.io_utils import atomic_write_text
 
 
 class ConfigManager:
@@ -9,8 +9,9 @@ class ConfigManager:
 
     _DEFAULTS = {
         "GENERAL": {
-            "mc_dir": os.getcwd(),
+            "mc_dir": "",
             "theme": "Dark",
+            "ui_language": "ru",
             "color": "blue",
             "smart_glue": "True",
             "google_workers": "5",
@@ -20,6 +21,8 @@ class ConfigManager:
             "model_path": "",
             "gpu_layers": "99",
             "ai_provider": "local",
+            "ai_retries": "3",
+            "fallback_google": "False",
         },
         "API": {
             "deepl_key": "",
@@ -52,14 +55,23 @@ class ConfigManager:
             self.save()
 
     def save(self) -> None:
-        with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
-            self._config.write(f)
+        buffer = io.StringIO()
+        self._config.write(buffer)
+        atomic_write_text(SETTINGS_FILE, buffer.getvalue())
 
     def get(self, section: str, key: str) -> str:
         return self._config.get(section, key)
 
     def set(self, section: str, key: str, value) -> None:
         self._config.set(section, key, str(value))
+        self.save()
+
+    def set_many(self, section: str, values: dict[str, object]) -> None:
+        """Persist related values with one atomic settings write."""
+        if not self._config.has_section(section):
+            self._config.add_section(section)
+        for key, value in values.items():
+            self._config.set(section, key, str(value))
         self.save()
 
     def getboolean(self, section: str, key: str) -> bool:

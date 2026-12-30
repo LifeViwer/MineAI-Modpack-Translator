@@ -3,6 +3,15 @@ import re
 from functools import lru_cache
 
 from mineai.constants import DICT_FILE, IGNORE_TERMS
+from mineai.io_utils import atomic_write_text
+
+
+_IGNORE_TERMS_CASEFOLD = frozenset(
+    term.casefold() for term in IGNORE_TERMS
+)
+
+
+PLACEHOLDER_PATTERN = re.compile(r"\[\s*#\s*(\d+)\s*#\s*\]")
 
 FORMAT_PATTERN = re.compile(
     r"("
@@ -10,12 +19,17 @@ FORMAT_PATTERN = re.compile(
     r"[&§][0-9a-fk-orlmn]|"
     r"<[^>]+>|"
     r"\{[^\}]+\}|"
+    r"(?<=\])\([^)]+\)|"
     r"\]\([^)]+\)|"
     r"!\[[^\]]*\]|"
     r"\[[a-z0-9_.-]+:[a-z0-9_./-]+\]|"
+    r"\[(?=[^\]\n]+\]\([^)]+\))|"
     r"\([a-z0-9_.-]+:[a-z0-9_./-]+\)|"
     r"\([A-Za-z0-9_./-]+\.md[#a-zA-Z0-9_-]*\)|"
+    r"\||"
+    r"\\[nrt]|"
     r"\n|"
+    r"\\+(?![\\\"])|"
     r"%[0-9.,]*\$?[a-zA-Z%]"
     r")",
     flags=re.IGNORECASE,
@@ -39,8 +53,10 @@ def apply_smart_glue(text: str) -> str:
 def load_dictionary() -> dict[str, str]:
     if not __import__("os").path.exists(DICT_FILE):
         default = {"полуслой": "плита", "сыромятная медь": "сырая медь"}
-        with open(DICT_FILE, "w", encoding="utf-8") as f:
-            json.dump(default, f, ensure_ascii=False, indent=4)
+        atomic_write_text(
+            DICT_FILE,
+            json.dumps(default, ensure_ascii=False, indent=4),
+        )
         return default
     try:
         with open(DICT_FILE, encoding="utf-8") as f:
@@ -55,6 +71,7 @@ TERMINOLOGY_FIXES = load_dictionary()
 def polish_translation(text: str) -> str:
     if not isinstance(text, str) or not text:
         return text
+    text = text.strip()
     # Чиним пробелы внутри самих Minecraft-кодов:
     text = re.sub(r"([&§])\s+([0-9a-fk-or])", r"\1\2", text, flags=re.IGNORECASE)
 
@@ -66,6 +83,7 @@ def polish_translation(text: str) -> str:
 
     # Добавляем пробел, если reset-код склеился со следующим словом ("уровня&rи" -> "уровня&r и")
     text = re.sub(r"(?<=[^\s&§])([&§]r)(?=[^\W_])", r"\1 ", text, flags=re.IGNORECASE)
+    text = re.sub(r"([&§][0-9a-fk-or])(?=[A-Za-zА-Яа-яЁё])", r"\1 ", text, flags=re.IGNORECASE)
     text = re.sub(r"\[\s+(%\d*\$?[sd])\s+\]", r"[\1]", text)
     text = re.sub(r"\(\s+(%\d*\$?[sd])\s+\)", r"(\1)", text)
     text = re.sub(r'\"\s+(%\d*\$?[sd])\s+\"', r'"\1"', text)
@@ -77,6 +95,7 @@ def polish_translation(text: str) -> str:
     text = re.sub(r"\[\s+", "[", text)
     text = re.sub(r"\s+\]", "]", text)
     text = re.sub(r" {2,}", " ", text)
+    text = re.sub(r"([&§][0-9a-fk-or])(?=[A-Za-zА-Яа-яЁё])", r"\1 ", text, flags=re.IGNORECASE)
 
     for wrong, right in TERMINOLOGY_FIXES.items():
 
@@ -93,11 +112,22 @@ def polish_translation(text: str) -> str:
 
 
 def mask_protected_fragments(text: str) -> tuple[str, dict[str, str]]:
-    """Replace format codes and protected terms with [#n#] placeholders."""
+    """Replace inline format codes and protected terms with placeholders.
+
+    Format-level structure (for example Markdown list/heading prefixes) must be
+    removed by its processor before calling TranslationService. This function
+    intentionally protects only fragments that can occur inside text payloads.
+    """
     mapping: dict[str, str] = {}
+    reserved_ids = set(PLACEHOLDER_PATTERN.findall(text))
+    next_id = 0
 
     def replacer(match: re.Match) -> str:
-        token = f"[#{len(mapping)}#]"
+        nonlocal next_id
+        while str(next_id) in reserved_ids:
+            next_id += 1
+        token = f"[#{next_id}#]"
+        next_id += 1
         mapping[token] = match.group(0)
         return token
 
@@ -109,7 +139,11 @@ def mask_protected_fragments(text: str) -> tuple[str, dict[str, str]]:
 def unmask_translation(text: str, mapping: dict[str, str]) -> str:
     for token, original in mapping.items():
         idx = token.strip("#[]")
-        text = re.sub(rf"\[\s*#\s*{re.escape(idx)}\s*#\s*\]", lambda _m, o=original: o, text)
+        text = re.sub(
+            rf"\[\s*#\s*{re.escape(idx)}\s*#\s*\]",
+            lambda _m, o=original: o,
+            text,
+        )
     return text
 
 
@@ -117,16 +151,40 @@ def unmask_translation(text: str, mapping: dict[str, str]) -> str:
 def is_technical_term(text: str) -> bool:
     if not text:
         return True
-    lower = text.lower()
+
+    stripped = text.strip()
+    if not stripped:
+        return True
+
+    if stripped.casefold() in _IGNORE_TERMS_CASEFOLD:
+        return True
+
+    lower = stripped.lower()
+
     if not re.search(r"[a-z]", lower):
         return True
-    if re.match(r"^[a-z0-9_.-]+$", lower) and any(c in lower for c in "._"):
+
+    if (
+        re.fullmatch(r"[a-z0-9_.-]+", lower)
+        and any(char in lower for char in "._")
+    ):
         return True
+
     prefixes = (
-        "glyph_", "ritual_", "familiar_", "source_", "mana_", "spell_",
-        "effect_", "rune_", "altar_", "botania_", "create_", "kubejs_",
+        "glyph_",
+        "ritual_",
+        "familiar_",
+        "source_",
+        "mana_",
+        "spell_",
+        "effect_",
+        "rune_",
+        "altar_",
+        "botania_",
+        "create_",
+        "kubejs_",
     )
-    return any(lower.startswith(p) for p in prefixes)
+    return any(lower.startswith(prefix) for prefix in prefixes)
 
 
 def is_translation_key(text: str) -> bool:

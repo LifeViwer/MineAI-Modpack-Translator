@@ -1,0 +1,25 @@
+# Сборка через PyInstaller
+build/
+dist/
+*.spec
+
+# Кэш Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Локальные настройки и кэши приложения
+settings.ini
+dictionary.json
+ai_error_log.txt
+mineai_log.txt
+prompts.json
+digest.txt
+fixcodeaigemini.py
+buildadmin.bat
+.venv/
+.env
+cache.json
+ai_cache.json
+imported_caches/

@@ -1,0 +1,2 @@
+# Compatibility alias: PyQt6 is now a production dependency.
+-r requirements.txt
