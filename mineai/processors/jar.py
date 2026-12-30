@@ -44,6 +44,9 @@ class JarProcessor:
         self.state = state
         self.callbacks = callbacks
 
+    def _is_extra_locale(self, path: str) -> bool:
+        return False
+
     def process(
         self,
         jar_path: str,
@@ -115,7 +118,7 @@ class JarProcessor:
                             )
                         )
                         is_book_md = is_source_markdown_guide(item.filename)
-                        is_lang = fl.endswith("en_us.json") and not is_book_json
+                        is_lang = (fl.endswith("en_us.json") and not is_book_json) or self._is_extra_locale(item.filename)
 
                         if translate_mods and is_lang:
                             modified |= self._process_lang_entry(

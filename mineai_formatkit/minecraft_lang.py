@@ -21,7 +21,7 @@ _MINECRAFT_FORMAT_RE = re.compile(r"§[0-9A-FK-ORa-fk-or]")
 _MESSAGE_FORMAT_RE = re.compile(r"\{\d+(?:,[^{}]+)?\}")
 _PLACEHOLDER_RE = re.compile(r"\[#(\d+)#\]")
 _LINE_BREAK_RE = re.compile(r"\r\n|\r|\n")
-_IGNORED_METADATA_KEYS = frozenset({"_comment", "comment_id"})
+_IGNORED_METADATA_KEYS = frozenset({"_comment", "__comment", "comment_id"})
 
 
 @dataclass(frozen=True)
@@ -277,6 +277,8 @@ class MinecraftLangJsonAdapter:
             index += 1
         raise ValidationError("Unterminated JSON string")
 
+    _extra_controls: tuple[re.Pattern[str], ...] = ()
+
     def _protect(self, text: str) -> tuple[str, tuple[ProtectedFragment, ...]]:
         spans: list[tuple[int, int]] = []
         literal_ids = [int(match.group(1)) for match in _PLACEHOLDER_RE.finditer(text)]
@@ -286,6 +288,7 @@ class MinecraftLangJsonAdapter:
             _MINECRAFT_FORMAT_RE,
             _MESSAGE_FORMAT_RE,
             _LINE_BREAK_RE,
+            *self._extra_controls,
         ):
             spans.extend((match.start(), match.end()) for match in regex.finditer(text))
 
@@ -315,16 +318,27 @@ class MinecraftLangJsonAdapter:
                 merged[-1][1] = end
         return [(start, end) for start, end in merged]
 
-    @staticmethod
-    def _restore_protected(unit: TranslationUnit, translated: str) -> str:
-        expected = Counter(fragment.placeholder for fragment in unit.protected)
-        actual = Counter(f"[#{value}#]" for value in _PLACEHOLDER_RE.findall(translated))
-        if actual != expected:
+    def _source_controls(self, unit: TranslationUnit) -> tuple[ProtectedFragment, ...]:
+        # prepare already ran this adapter's protection pass on the source.
+        return unit.protected
+
+    def _restore_protected(self, unit: TranslationUnit, translated: str) -> str:
+        # Layered adapters allocate placeholders in passes, not in text order.
+        expected = tuple(match[0] for match in _PLACEHOLDER_RE.finditer(unit.text))
+        actual = tuple(match[0] for match in _PLACEHOLDER_RE.finditer(translated))
+        if actual != expected or Counter(actual) != Counter(p.placeholder for p in unit.protected):
             raise ValidationError(
                 f"Unit {unit.id} changed protected placeholders: "
                 f"expected {expected}, got {actual}"
             )
-        restored = translated
-        for fragment in unit.protected:
-            restored = restored.replace(fragment.placeholder, fragment.value)
+
+        def restore(text: str) -> str:
+            for fragment in unit.protected:
+                text = text.replace(fragment.placeholder, fragment.value)
+            return text
+
+        restored = restore(translated)
+        if translated != unit.text:
+            if self._protect(restored)[1] != self._source_controls(unit):
+                raise ValidationError(f"Unit {unit.id} changed protected controls")
         return restored

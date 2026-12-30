@@ -4,6 +4,7 @@ import json
 import re
 from collections import Counter
 from dataclasses import replace
+from typing import Mapping
 
 from .core import ProtectedFragment, TranslationPlan, ValidationError
 from .locale_merge import LocaleMergePlan
@@ -161,7 +162,11 @@ class MinecraftLangJsonAdapter(_StructuredMinecraftLangJsonAdapter):
             metadata=metadata,
         )
 
-    def apply(self, plan: TranslationPlan, translations) -> str:
+    def apply(
+        self,
+        plan: TranslationPlan,
+        translations: Mapping[str, str],
+    ) -> str:
         return super().apply(self._expand_alias_units(plan), translations)
 
     def _expand_alias_units(self, plan: TranslationPlan) -> TranslationPlan:
@@ -291,7 +296,11 @@ class LocaleMergePlanner(_StructuredLocaleMergePlanner):
         critical.update(_MALUM_SCALE_RE.findall(text))
         return critical
 
-    def build(self, plan: LocaleMergePlan, translations) -> str:
+    def build(
+        self,
+        plan: LocaleMergePlan,
+        translations: Mapping[str, str],
+    ) -> str:
         expanded_source = self.adapter._expand_alias_units(plan.source_plan)
         if expanded_source is plan.source_plan:
             return super().build(plan, translations)

@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from dataclasses import replace
 
-from .core import ProtectedFragment, TranslationPlan, ValidationError
+from .core import ProtectedFragment, TranslationPlan, TranslationUnit, ValidationError
 from .locale_safe import (
     LocaleMergePlanner as _BaseLocaleMergePlanner,
     MinecraftLangJsonAdapter as _BaseMinecraftLangJsonAdapter,
@@ -16,7 +16,7 @@ _BOOK_PATH_RE = re.compile(
     r"(?:book\.json|(?:categories|entries|commands)/.+\.json)$",
     re.IGNORECASE,
 )
-_DESCRIPTION_ID_RE = re.compile(r"^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+){2,}$")
+_DESCRIPTION_ID_RE = re.compile(r"^[A-Za-z0-9_/-]+(?:\.[A-Za-z0-9_/-]+){2,}$")
 _RESOURCE_LOCATION_RE = re.compile(r"^[a-z0-9_.-]+:[a-z0-9_./-]+$", re.IGNORECASE)
 _PLACEHOLDER_RE = re.compile(r"\[#(\d+)#\]")
 
@@ -213,6 +213,15 @@ class ModonomiconAwareMinecraftLangJsonAdapter(_BaseMinecraftLangJsonAdapter):
                 unit = replace(unit, text=masked, protected=protected)
             units.append(unit)
         return replace(plan, units=tuple(units))
+
+    def _source_controls(self, unit: TranslationUnit) -> tuple[ProtectedFragment, ...]:
+        if not _is_modonomicon_lang_key(unit.context):
+            return super()._source_controls(unit)
+        # prepare adds book anchors after locale protection. Compare locale controls only.
+        source = unit.text
+        for fragment in unit.protected:
+            source = source.replace(fragment.placeholder, fragment.value)
+        return self._protect(source)[1]
 
     def validate(self, source_text: str, output_text: str) -> None:
         super().validate(source_text, output_text)

@@ -7,6 +7,7 @@ from mineai.formatkit_bridge import (
     plan_locale_work,
     validate_locale_candidate,
 )
+from mineai.processors import legacy_lang
 from mineai.processors.estimator import StringEstimator as LegacyStringEstimator
 from mineai.processors.jar import JarProcessor as LegacyJarProcessor
 from mineai.processors.selection import skip_threshold_reached
@@ -14,6 +15,8 @@ from mineai.processors.selection import skip_threshold_reached
 
 class FormatKitJarProcessor(LegacyJarProcessor):
     """Pilot JAR processor: FormatKit owns recognized Minecraft locale structure."""
+
+    _is_extra_locale = staticmethod(legacy_lang.matches)
 
     def _process_lang_entry(
         self,
@@ -29,6 +32,19 @@ class FormatKitJarProcessor(LegacyJarProcessor):
         mod_name,
         written_inplace,
     ) -> bool:
+        if self._is_extra_locale(item.filename):
+            try:
+                tr_path, plan = legacy_lang.prepare(zin, item, target_lang["file"])
+                payload = legacy_lang.translate(self, plan, target_lang, mod_name)
+            except (OSError, ValueError) as exc:
+                self.callbacks.on_log(f"⚠ FormatKit .lang: {item.filename}: {exc}", "yellow")
+                return False
+            if payload is None:
+                return False
+            return self._write_locale_bytes(
+                tr_path, payload, output_mode, pack_writer, zout, written_inplace
+            )
+
         if not is_formatkit_locale_path(item.filename):
             return super()._process_lang_entry(
                 zin,
@@ -145,6 +161,12 @@ class FormatKitJarProcessor(LegacyJarProcessor):
         if source_bom:
             payload = b"\xef\xbb\xbf" + payload
 
+        return self._write_locale_bytes(
+            tr_path, payload, output_mode, pack_writer, zout, written_inplace
+        )
+
+    @staticmethod
+    def _write_locale_bytes(tr_path, payload, output_mode, pack_writer, zout, written_inplace):
         if output_mode == "resourcepack" and pack_writer:
             pack_writer.write(tr_path, payload)
             return True
@@ -158,6 +180,8 @@ class FormatKitJarProcessor(LegacyJarProcessor):
 class FormatKitStringEstimator(LegacyStringEstimator):
     """Estimator counterpart for the exact JAR locale pilot above."""
 
+    _is_extra_locale = staticmethod(legacy_lang.matches)
+
     def _count_lang(
         self,
         archive,
@@ -167,6 +191,13 @@ class FormatKitStringEstimator(LegacyStringEstimator):
         mode,
         target_regex,
     ) -> int:
+        if self._is_extra_locale(item.filename):
+            try:
+                _, plan = legacy_lang.prepare(archive, item, target_file.removesuffix(".json"))
+            except (OSError, ValueError):
+                return 0
+            return len(plan.units)
+
         if not is_formatkit_locale_path(item.filename):
             return super()._count_lang(
                 archive,

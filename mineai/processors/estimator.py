@@ -99,6 +99,9 @@ class StringEstimator:
 
         return total
 
+    def _is_extra_locale(self, path: str) -> bool:
+        return False
+
     def _estimate_jar(
         self,
         path,
@@ -142,7 +145,7 @@ class StringEstimator:
                     is_lang = (
                         file_lower.endswith("en_us.json")
                         and not is_book_json
-                    )
+                    ) or self._is_extra_locale(item.filename)
 
                     if translate_mods and is_lang:
                         count += self._count_lang(
