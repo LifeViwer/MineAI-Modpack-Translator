@@ -2,9 +2,9 @@ name: Tests
 
 on:
   push:
-    branches: [beta]
+    branches: [beta, main]
   pull_request:
-    branches: [beta]
+    branches: [beta, main]
 
 permissions:
   contents: read
@@ -62,6 +62,23 @@ jobs:
             throw "Packaged EXE is unexpectedly small: $size bytes"
           }
           Write-Host "Packaged EXE size $size bytes"
+      - name: Smoke-test packaged GUI
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path 'dist\MineAI_Translator.exe').Path
+          $app = Start-Process $exe -WorkingDirectory $env:RUNNER_TEMP -PassThru
+          try {
+            # PyInstaller onefile launches the actual GUI as a child process.
+            for ($i = 0; $i -lt 60; $i++) {
+              Start-Sleep 1
+              if ($app.HasExited) { throw 'EXE exited during startup' }
+              $gui = Get-Process MineAI_Translator | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -match 'MineAI' -and $_.Responding }
+              if ($gui) { Write-Host 'MineAI window ready'; break }
+            }
+            if (-not $gui) { throw 'No responsive MineAI window' }
+          } finally {
+            if (-not $app.HasExited) { taskkill /PID $app.Id /T /F }
+          }
       - name: Upload BETAv17 Windows build
         uses: actions/upload-artifact@v4
         with:

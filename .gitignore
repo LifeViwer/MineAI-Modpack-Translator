@@ -15,11 +15,11 @@ dictionary.json
 ai_error_log.txt
 mineai_log.txt
 prompts.json
-mineai/__pycache__/__init__.cpython-312.pyc
-mineai/__pycache__/__init__.cpython-312.pyc
-/mineai/__pycache__
-/mineai/__pycache__
-/mineai/engines/__pycache__
 digest.txt
 fixcodeaigemini.py
 buildadmin.bat
+.venv/
+.env
+cache.json
+ai_cache.json
+imported_caches/

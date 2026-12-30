@@ -1,198 +1,41 @@
-# 🌍 MineAI Translator (The Ultimate Modpack Localizer)
+# MineAI Modpack Translator
 
-*Read this in other languages: [Русский](#-mineai-translator-ультимативный-локализатор-сборок)*
+[Русский](README_RU.md) · [Windows builds](https://github.com/LifeViwer/MineAI-Modpack-Translator/actions/workflows/tests.yml)
 
-**MineAI Translator** is a powerful, smart, and safe tool for automatically translating Minecraft modpacks (mods, quests, and guidebooks) into **11 different languages**.
+A desktop app for translating English resources in **Minecraft Java Edition** instances. It reads mod JARs and loose resources, sends selected strings to a translation engine, and writes localized files and packs. Test on a **copy** of an installed instance, not a launcher export ZIP or a live server. Back up `config`, `kubejs` and existing translations first: loose files can be written outside the pack.
 
-This program was created to solve the main problem of translating large modpacks: standard translators break the code hidden inside the text (variables like `%s`, markdown links, item tags), causing the game to crash or hide interfaces (as is common with *Applied Energistics 2* or *Patchouli* guidebooks). Our tool uses a **"Titanium Shield"** system that masks the system code before sending it to the translator and safely puts it back in place.
+## Run the Windows build
 
-## 🌍 Multi-Language Support
-You can translate your modpack from English into any of the following languages:
-**Russian, Spanish, German, French, Simplified Chinese, Japanese, Portuguese, Italian, Polish, Korean, and English (UK).**
+Use 64-bit Windows 10/11 with write access to the instance. Sign in to GitHub, open a successful **Tests** run for the desired commit and download **MineAI-Translator-BETAv17-Windows** under **Artifacts**. Extract the ZIP to a writable folder and run `MineAI_Translator.exe`. No Python installation is needed. Artifacts expire after 14 days; build from source if unavailable. This is a test build, not a signed release.
 
-## 🖥️ User-Friendly Interface
-The program features a modern Graphical User Interface (GUI). You don't need to write console commands — simply select your modpack folder, check the desired boxes, choose your target language, and click "Start".
+## First translation
 
-![Main Window](https://github.com/Thedrezik/MineAI-Modpack-Translator/blob/main/interface.png?raw=true)
+1. Close Minecraft. Select the copied instance root, e.g. `D:\Games\TestPack`, containing `mods/`, `config/`, `kubejs/` or `defaultconfigs/`. Select the exact Minecraft version and target language (for example Russian).
+2. Choose Google for a small online test without a key, or configure DeepL / OpenRouter in settings with the corresponding API key. For OpenRouter choose a model. For local generation configure KoboldCPP and a compatible model. Disable Google fallback for local-only work. Remote providers receive text and may bill you. Keep `settings.ini` private.
+3. Start with **Mods (.jar)** and a new pack name. Review the log before adding books, manuals or quests (FTB / KubeJS / SNBT). Check a sample containing formatting codes and placeholders. Rejected or unsupported text can remain English.
+4. Open **Options → Resource Packs** in Minecraft. Enable `resourcepacks/<name>.zip`, move it above conflicting packs and select the target game language. For another instance copy the ZIP without extracting it. Data packs under `config/openloader/data/` need a compatible loader such as OpenLoader; these are not client resource packs.
+5. Run again from the same writable directory to reuse `cache.json` and `ai_cache.json`. Use `dictionary.json` for terminology. For a fresh test close the app, back up and move the cache files aside. Check the newest output name: existing ZIPs may cause a numbered filename.
 
----
+## Compatibility and limits
 
-## 📥 Installation & Usage (Download .exe)
+Pack presets: 1.12.2, 1.16.5, 1.18.2, 1.19.2, 1.19.4, 1.20.1, 1.20.4, 1.20.6, 1.21.1. The scanner uses resource paths, not a Forge, NeoForge or Fabric runtime. A preset does not guarantee every loader/mod combination. No Bedrock support.
 
-You don't need to install Python or mess with code! You can download the ready-to-use application.
+The embedded [FormatKit 0.2.0 subset](https://github.com/LifeViwer/MineAI-FormatKit/tree/9c37a90b3f1476b3d04ae77a2bd5e640d56ba6cd) handles selected locale JSON, Patchouli, Modonomicon, IE manuals and other supported paths. Translation plans protect tokens and check reconstructed content. For optional 1.12.2 `.lang` support launch from PowerShell with `$env:MINEAI_FORMATKIT_LEGACY_LANG='1'; .\MineAI_Translator.exe`. Only explicit `#PARSE_ESCAPES` enables Forge Properties rules. Ambiguous sources and existing targets are skipped. Do not install a second SDK over `mineai_formatkit/`.
 
-1. Go to the [Releases](https://github.com/Thedrezik/MineAI-Modpack-Translator/releases) tab on the right.
-2. Download the latest **`MineAI_Translator.exe`** file.
-3. Place it in a convenient folder and run it with a double click.
+Nothing found? Check the instance root and English source files. Missing output? Check write permissions, selected scopes, pack priority and the log. For authentication or quota errors verify the provider, key and model before retrying. Do not share settings or unredacted logs.
 
-*(For advanced users and developers, instructions on running from source code are at the bottom of the page).*
+## Source and build
 
----
+Use a clean Python 3.10 virtual environment and a desktop with Qt support. From the project root:
 
-## ✨ Key Features (Why is this the best translator?)
+```sh
+python -m pip install -r requirements.txt
+python translator.py
+python -m unittest discover -s tests -v
+```
 
-* 🛡️ **Format Protection (Titanium Shield):** Smart regular expressions protect macros `$(#AE)`, tags `<item:minecraft:dirt>`, Markdown links `](url)`, and YAML headers (`---`) from being corrupted by the translator.
-* 🛠️ **Auto-Fix Cache:** Machine translators often make mistakes (e.g., adding spaces in variables: `% s` instead of `%s`). On every run, the program scans its cache and **automatically fixes** broken brackets, links, and variables, ensuring perfect formatting.
-* 📖 **Custom Dictionary (`dictionary.json`):** The program automatically generates a dictionary file. If the translator stubbornly translates "Raw Copper" incorrectly, just add a rule to the dictionary, and the script will automatically replace it throughout the entire modpack!
-* 🧠 **Local AI Support:** Integration with KoboldCPP for translating text while preserving game lore and context.
-* ☁️ **Cloud AI via OpenRouter:** Connect elite neural networks (like Qwen, Claude, or GPT) in one click without using your video card.
-* ⚡ **High Speed:** When using Google Translate, the program sends requests in batches using multi-threading, translating thousands of lines in minutes.
-* 📦 **Safe Packaging:** The program generates a ready-to-use `Resource Pack` or `Data Pack` without damaging your original `.jar` mod files.
+On Windows run `build.bat` from the activated environment. It installs PyInstaller and creates `dist\MineAI_Translator.exe`. CI tests Linux and Windows and checks the packaged window at startup. Building requires network access to Python packages, not a translation API key.
 
----
+## Licensing
 
-## 🎛️ Processing Modes
-
-The program offers three processing modes to adapt to any situation:
-
-1. **Append (Keep old translations)**
-   * *How it works:* Finds only **new, untranslated lines** and translates them, leaving your existing translations untouched.
-   * *Why use it:* Perfect for updating a modpack! If a mod updates with 50 new items, it translates only those in seconds.
-2. **Skip (If 90%+ done)**
-   * *How it works:* If a mod is already 90% or more translated, the program skips it entirely.
-   * *Why use it:* Saves time on massive modpacks where authors might have left a few technical lines untranslated.
-3. **Force (Translate from scratch)**
-   * *How it works:* Completely ignores existing translations and re-translates all text from scratch.
-   * *Why use it:* If the current translation is terrible (machine-translated) and you want to rewrite it using a high-quality AI.
-
----
-
-## ⚙️ Strategy: How to Get the Perfect Result
-
-For the best quality, a **combined approach (Creating two resource packs)** is recommended.
-
-### Step 1. Interface Translation (Fast & Technical)
-Mod interfaces (item names, simple descriptions) don't require literary talent.
-1. Select **only "Interface (Mods)"**.
-2. Engine: **Google** | Mode: **Append**.
-3. Name the resource pack: `Mods_UI_Translated`.
-*Result: In 2-3 minutes, you will translate 90% of the modpack (tens of thousands of lines).*
-
-### Step 2. Quests and Guidebooks (Lore & High Quality)
-Books and quests contain stories and jokes. Google will translate them poorly. This is where AI shines!
-1. Select **"Guidebooks" and "Quests"** (uncheck Interface).
-2. Engine: **AI Provider** (Local AI or OpenRouter) | Mode: **Force** (to overwrite bad old translations).
-3. Name the resource pack: `Quests_Lore_Translated`.
-*Result: The text will read like a well-written book.*
-
-> 💡 **How to use in-game:** Place both archives in your `resourcepacks` folder. Enable both, but **put `Quests_Lore_Translated` ABOVE `Mods_UI_Translated`**.
-
----
-
-## 🗃️ Isolated Caching System
-
-To avoid translating the same lines twice, the program uses a **dual independent cache**, as the styles of different engines vary:
-* `cache.json` — Machine translation cache (Google/DeepL).
-* `ai_cache.json` — High-quality AI translation cache (KoboldCPP/OpenRouter).
-*If the program closes unexpectedly, you won't lose a single translated line.*
-
----
-
-## 🤖 AI Configuration (Artificial Intelligence)
-
-### Option 1: Cloud AI (OpenRouter) — Recommended for weak PCs
-1. Get an API key at [openrouter.ai/keys](https://openrouter.ai/keys).
-2. In **Settings → OpenRouter**, enter your key and the desired model ID (e.g., `google/gemma-2-9b-it:free` or `qwen/qwen-2.5-72b-instruct`).
-3. In the main window, choose the **AI Engine** and select **OpenRouter (cloud)**.
-
-### Option 2: Local AI (KoboldCPP)
-The program launches the `koboldcpp.exe` engine itself (just place it in the `AI` folder). You only need to download a language model in **`.gguf`** format.
-
-#### GPU Offloading
-* **0 (CPU Only):** Runs on your processor (Slow).
-* **10-50:** Balanced (Partially in VRAM, partially in RAM).
-* **99 (Max):** Entire model loaded into Video RAM. Maximum speed.
-
-#### Recommended Models (Format: Q4_K_M or Q5_K_M)
-1. **Lightweight (7B - 8B)** *(Requires: ~6-8 GB VRAM)*:
-   * Qwen 2.5 (7B): [Download from Hugging Face](https://huggingface.co/paultimothymooney/Qwen2.5-7B-Instruct-Q4_K_M-GGUF/tree/main)
-   * Llama 3.1 (8B): [Download from Hugging Face](https://huggingface.co/bartowski/Meta-Llama-3.1-8B-Instruct-GGUF)
-2. **Medium (14B)** *(Requires: ~10-12 GB VRAM)*:
-   * Qwen 2.5 (14B): [Download from Hugging Face](https://huggingface.co/Qwen/Qwen2.5-14B-Instruct-GGUF)
-3. **Heavyweights (32B+)** *(Requires: 16+ GB VRAM)*:
-   * Qwen 2.5 (32B): [Download from Hugging Face](https://huggingface.co/Qwen/Qwen2.5-32B-Instruct-GGUF)
-
----
-
-## 🛠️ Running from Source & Architecture
-
-### Project Structure
-mineai/
-  config.py           # settings.ini manager
-  constants.py        # Languages, pack_formats, ignore lists
-  text_processing.py  # Titanium shield masks, polish, smart glue
-  json_utils.py       # Lenient JSON parser, book paths
-  cache.py            # Thread-safe translation cache
-  engines/            # Google, DeepL, Kobold, OpenRouter API
-  processors/         # JAR parsing, SNBT formatting, analysis
-  output/             # Zip resourcepack/datapack building
-  runtime/            # Translation jobs, AI launcher background thread
-  gui/                # CustomTkinter modern UI
-
-### How to Run:
-1. Install Python 3.10+.
-2. Run in terminal: `pip install -r requirements.txt`.
-3. Launch the module: `python -m mineai`.
-
-### How to Compile into .exe:
-If you modified the code and want to build your own executable without a console window, simply run the provided batch file:
-`build.bat`
-
-The compiled standalone app will appear in the `dist/` folder as `MineAI_Translator.exe`.
-
----
----
-
-# 🇷🇺 MineAI Translator (Ультимативный Локализатор Сборок)
-
-**MineAI Translator** — это мощный, умный и безопасный инструмент для автоматического перевода сборок Minecraft (модов, квестов и справочников) на **11 различных языков**.
-
-Программа создана для решения главной проблемы перевода больших сборок: обычные переводчики ломают программный код внутри текста (переменные `%s`, ссылки, теги предметов), из-за чего игра выдает ошибки или скрывает интерфейс (как это часто бывает со справочниками *Applied Energistics 2* или *Patchouli*). Наш инструмент использует систему **«Титанового щита»**, которая маскирует системный код перед отправкой переводчику и безопасно возвращает его на место.
-
-## ✨ Главные особенности (Почему этот переводчик лучший?)
-
-* 🛡️ **Защита форматирования (Титановый Щит):** Умные регулярные выражения защищают макросы `$(#AE)`, теги `<item:minecraft:dirt>`, ссылки Markdown `](url)` и шапки YAML (`---`) от искажений.
-* 🛠️ **Самолечение кэша (Auto-Fix):** Машинные переводчики часто ошибаются (ставят пробелы в переменных: `% s` вместо `%s`). При каждом запуске программа сканирует свой кэш и **автоматически чинит** сломанные скобки, ссылки и переменные.
-
-* 📖 **Пользовательский словарь (`dictionary.json`):** Если переводчик упорно переводит "Raw Copper" как "Сыромятная медь", просто добавьте правило в созданный словарь, и скрипт заменит всё на "Сырая медь" во всей сборке!
-* 🧠 **Локальные Нейросети:** Интеграция с KoboldCPP для перевода текста с полным сохранением игрового лора и контекста.
-* ☁️ **Облачный ИИ через OpenRouter:** Подключайте топовые нейросети (Qwen, Claude, GPT) в один клик без нагрузки на собственную видеокарту!
-* ⚡ **Высокая скорость:** Многопоточный Google Translate отправляет запросы пачками, переводя тысячи строк за считанные минуты.
-* 📦 **Безопасная упаковка:** Программа генерирует готовый Resource Pack или Data Pack, вообще не повреждая ваши оригинальные `.jar` файлы модов.
-
-## 🤖 Настройка Искусственного Интеллекта (AI)
-
-### Вариант 1: Облачный ИИ (OpenRouter) — Идеально для слабых ПК
-1. Получите API-ключ на сайте [openrouter.ai/keys](https://openrouter.ai/keys).
-2. В **Настройки → OpenRouter** укажите ваш ключ и ID модели (например, `google/gemma-2-9b-it:free` или `qwen/qwen-2.5-72b-instruct`).
-3. В главном окне выберите движок **Нейросеть (ИИ) → OpenRouter (облако)**.
-
-### Вариант 2: Локальный ИИ (KoboldCPP)
-Программа сама запускает движок `koboldcpp.exe` (просто положите его в папку `AI`). Вам нужно лишь скачать языковую модель формата **`.gguf`**.
-
-* **Нагрузка на GPU (0):** Только процессор (Медленно).
-* **Нагрузка на GPU (99):** Модель полностью в видеопамяти (VRAM). Максимальная скорость.
-
-#### Рекомендуемые модели для скачивания:
-1. **Легкие (7B - 8B)** (~6-8 ГБ VRAM):
-   * Qwen 2.5 (7B): [Скачать с Hugging Face](https://huggingface.co/paultimothymooney/Qwen2.5-7B-Instruct-Q4_K_M-GGUF/tree/main)
-   * Llama 3.1 (8B): [Скачать с Hugging Face](https://huggingface.co/bartowski/Meta-Llama-3.1-8B-Instruct-GGUF)
-2. **Средние (14B)** (~10-12 ГБ VRAM):
-   * Qwen 2.5 (14B): [Скачать с Hugging Face](https://huggingface.co/Qwen/Qwen2.5-14B-Instruct-GGUF)
-3. **Тяжелые (32B+)** (От 16 ГБ VRAM):
-   * Qwen 2.5 (32B): [Скачать с Hugging Face](https://huggingface.co/Qwen/Qwen2.5-32B-Instruct-GGUF)
-
----
-
-## 🛠️ Запуск из исходного кода & Компиляция
-
-1. Установите Python 3.10+.
-2. Установите зависимости: `pip install -r requirements.txt`.
-3. Запуск приложения: `python -m mineai`.
-
-Для сборки собственного `.exe` файла без окна консоли используйте готовый батник:
-`build.bat`
-(Результат появится в папке `dist/MineAI_Translator.exe`).
-
-## License
-MIT
+[FormatKit](mineai_formatkit/LICENSE) is MIT-licensed. This checkout does not specify a separate license for the Translator as a whole; do not assume the SDK license covers it. Mod resources remain subject to their own terms.
