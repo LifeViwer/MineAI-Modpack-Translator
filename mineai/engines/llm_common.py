@@ -511,14 +511,15 @@ class BatchLlmEngine(TranslationEngine):
                         f"⚠️ {self.label}: отброшены лишние JSON-ключи — {len(unexpected)}",
                         "yellow",
                     )
-                # A blank continuation can mean the model joined two lines.
+                # A missing or invalid continuation can mean the model joined two lines.
                 # Quarantine both before publishing any result from this chunk.
                 suspect = set()
                 for i, key in enumerate(normal_keys):
                     value = translated.get(key)
-                    if isinstance(value, str) and not value.strip():
+                    if not isinstance(value, str) or not value.strip():
                         suspect.add(key)
-                        if i:
+                        if (i and payload[normal_keys[i - 1]].rstrip().endswith(',')
+                                and re.match(r'\s*(?:and|or|but)\b', payload[key], re.I)):
                             suspect.add(normal_keys[i - 1])
                 for key in normal_keys:
                     if key in suspect:

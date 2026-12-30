@@ -49,10 +49,13 @@ def _count_fragment(text: str, fragment: str) -> int:
     return len(re.findall(pattern, text))
 
 
-def _preserve_original(text: str) -> bool:
+def _preserve_original(text: str, mod_name: str = "") -> bool:
     value = text.strip()
+    if value.istitle() and value.isalpha() and value.casefold() == mod_name.casefold():
+        return True
     return value in {"QuarryPlus", "FastTransferLib", "RebornCore", "BetterF3"} or bool(
-        re.fullmatch(r"FPS\s*/\s*TPS\s*\(Alt\+F3\)|\[#\d+#\]\s*°[CF]|(?:Alt|Ctrl)\s*\+\s*\[#\d+#\]", value)
+        re.fullmatch(r"FPS\s*/\s*TPS\s*\(Alt\+F3\)|\[#\d+#\]\s*°[CF]|(?:Alt|Ctrl|Shift)\s*\+\s*\[#\d+#\]|"
+                     r"\[#\d+#\](?:\s*/\s*\[#\d+#\]\s*RF|x\s*\[#\d+#\])", value)
     )
 
 
@@ -321,7 +324,7 @@ class TranslationService:
             callbacks.wait_if_paused()
             if smart_glue:
                 text = apply_smart_glue(text)
-            if _preserve_original(text):
+            if _preserve_original(text, context if prompt_type == "mods" else ""):
                 result[key] = text
                 bump()
                 metric("protected")

@@ -146,3 +146,31 @@ class LocalServiceTests(unittest.TestCase):
         self.assertNotIn('Корова', prompt)
         self.assertNotIn('Свинья', prompt)
         self.assertEqual(json.loads(prompt.split('DATA:\n')[-1]), strings)
+
+    @patch.object(KoboldEngine, '_request')
+    def test_missing_or_damaged_continuation_rechecks_pair_before_cache(self, fake):
+        strings = {'a': 'Whether Artifacts should add slots to the Accessories menu,',
+                   'b': 'and allow artifacts to be equipped in them', 'c': 'Other settings'}
+        good = {'a': 'Добавлять ли слоты в меню аксессуаров,',
+                'b': 'и разрешать надевать в них артефакты', 'c': 'Прочие настройки'}
+        for damage in ({}, {'b': None}, {'b': ['broken']}):
+            with self.subTest(damage=damage):
+                fake.reset_mock()
+                first = {'a': 'Добавлять слоты и разрешать надевать артефакты', 'c': good['c'], **damage}
+                fake.side_effect = [json.dumps(first), json.dumps({'a': good['a']}), json.dumps({'b': good['b']})]
+                self.assertEqual(self.translate(strings, str(damage)), good)
+                self.assertEqual(self.translate(strings, str(damage)), good)
+                self.assertEqual([list(json.loads(c.args[0].split('DATA:\n')[-1])) for c in fake.call_args_list],
+                                 [['a', 'b', 'c'], ['a'], ['b']])
+
+    @patch.object(KoboldEngine, 'translate_batch')
+    def test_technical_forms_and_mod_context(self, engine):
+        values = {'s': 'Shift + [#0#]', 'r': '[#0#] / [#1#] RF', 'x': '[#0#]x [#1#]', 'm': 'Balm'}
+        self.assertEqual(self.translate(values, 'balm'), values)
+        engine.assert_not_called()
+        self.assertEqual(self.counts, {'protected': 4})
+        prose = {'m': 'Balm', 'p': 'Press Shift + [#0#] to open the menu'}
+        engine.return_value = prose
+        self.translate(prose, 'another_mod')
+        self.assertEqual(set(engine.call_args.args[0]), set(prose))
+        self.assertEqual(self.counts['failed'], 2)
