@@ -2,7 +2,31 @@
 
 [Русский](CHANGELOG_RU.md) · [Release note template](docs/release-notes-template.md)
 
-## Unreleased — BETAv17 development
+## Unreleased — 10.0.0 - BETAv18
+
+### Highlights
+
+- Use local Minecraft language pairs and mod context for terminology warnings. [#32](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/32) · [a362b26](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/a362b261dffff3a411e7cba69623405bc4c03590) · [mineai/local_terms.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/a362b261dffff3a411e7cba69623405bc4c03590/mineai/local_terms.py)
+
+### Changes
+
+- Windows version and responsive window title checked in CI. [#32](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/32) · [39e5fda](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/39e5fda3375b1a89914637c29233691a4d702dfc) · [.github/workflows/tests.yml](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/39e5fda3375b1a89914637c29233691a4d702dfc/.github/workflows/tests.yml)
+
+### Fixes
+
+- Separate connection and read timeouts; limit retries. [#32](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/32) · [d6e269c](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/d6e269c236b0ba3f6a839f4daedcb7da33ab7a66) · [mineai/engines/openrouter.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/d6e269c236b0ba3f6a839f4daedcb7da33ab7a66/mineai/engines/openrouter.py)
+
+- Preserve format diagnostics and reject damaged formatting. [#32](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/32) · [a362b26](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/a362b261dffff3a411e7cba69623405bc4c03590) · [mineai/engines/service.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/a362b261dffff3a411e7cba69623405bc4c03590/mineai/engines/service.py)
+
+### Validation and limitations
+
+Local: 318 passed, 9 skipped. FTB Evolution 1.42.0: mock replay only. No live model or game test.
+
+### Full changelog
+
+[Candidate: BETAv17 → BETAv18](https://github.com/LifeViwer/MineAI-Modpack-Translator/compare/9f91189ee0a759df50e5fb0d96d0c05750d10feb...d6e269c236b0ba3f6a839f4daedcb7da33ab7a66)
+
+## BETAv17 development
 
 **Status:** merged into `main` through [`144c2da`](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/144c2da96f65b128890426aef26dca466bd61549) on 2026-12-31. This is a development summary of PRs #25–#30, not a published release or a complete historical changelog.
 
