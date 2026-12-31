@@ -1,6 +1,6 @@
 # MineAI Modpack Translator
 
-[English](README.md) · [Сборки Windows](https://github.com/LifeViwer/MineAI-Modpack-Translator/actions/workflows/tests.yml)
+[English](README.md) · [История изменений](CHANGELOG_RU.md) · [Сборки Windows](https://github.com/LifeViwer/MineAI-Modpack-Translator/actions/workflows/tests.yml)
 
 Приложение переводит англоязычные ресурсы сборок **Minecraft Java Edition**. Оно читает JAR модов и отдельные файлы, отправляет выбранные строки переводчику и создаёт локализации и пакеты ресурсов. Работайте с **копией установленной сборки**, а не с ZIP экспорта лаунчера или работающим сервером. Сохраните `config`, `kubejs` и старые переводы: часть файлов записывается вне ресурс-пака.
 
