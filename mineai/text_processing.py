@@ -99,6 +99,10 @@ def polish_translation(text: str) -> str:
 
     for wrong, right in TERMINOLOGY_FIXES.items():
 
+        # English to Russian entries are prompt hints, never global replacements.
+        if re.search(r"[A-Za-z]", wrong) and re.search(r"[А-Яа-яЁё]", right):
+            continue
+
         def repl(match, r=right):
             word = match.group(0)
             if word.istitle():

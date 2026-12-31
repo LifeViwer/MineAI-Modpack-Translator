@@ -16,6 +16,7 @@ from mineai.language_validation import (
     requires_target_script_marker,
     uses_same_latin_script,
 )
+from mineai.engines.glossary import glossary, suspicious_term
 from mineai.text_processing import (
     PLACEHOLDER_PATTERN, TERMINOLOGY_FIXES,
     apply_smart_glue,
@@ -150,7 +151,6 @@ class TranslationService:
         if not isinstance(engine, (KoboldEngine, OpenRouterEngine)):
             return code
         from mineai.engines.llm_common import load_prompts
-        from mineai.engines.glossary import glossary
         if isinstance(engine, OpenRouterEngine):
             model = (engine.api_url, engine.model)
         else:
@@ -169,7 +169,8 @@ class TranslationService:
                     callbacks.on_log("Модель не определена однозначно: кеш только в памяти", "yellow")
             model = self._local_model
         scope = (self.engine_name, self.ai_provider, model, self.ai_mode, prompt_type,
-                 lang["name"], context, load_prompts(), TERMINOLOGY_FIXES, glossary()[1] if code == "ru" else None)
+                 lang["name"], context, load_prompts(), TERMINOLOGY_FIXES,
+                 glossary(context if prompt_type == "mods" else "")[1] if code == "ru" else None)
         digest = hashlib.sha256(json.dumps(scope, sort_keys=True).encode()).hexdigest()
         return f"llm2:{digest}:{code}"
 
@@ -270,6 +271,13 @@ class TranslationService:
         engine = self._build_engine(context, prompt_type)
         cache_lang = self._cache_language(engine, target_lang, context, prompt_type, callbacks)
 
+        terms = glossary(context if prompt_type == "mods" else "")[0] if target_lang["api"] == "ru" else {}
+
+        def check_term(source, translated):
+            expected = suspicious_term(terms, source, translated)
+            if expected:
+                callbacks.on_log(f"⚠️ Проверьте термин: {source} → {translated} (ориентир: {expected})", "yellow")
+
         def commit(owner_key: str, text: object, source_label: str) -> bool:
             item = pending[owner_key]
             output_keys = tuple(aliases[owner_key])
@@ -290,6 +298,7 @@ class TranslationService:
             assert isinstance(text, str)
             for key in output_keys:
                 result[key] = text
+            check_term(item.original, text)
             accepted.add(owner_key)
             if identity:
                 self.cache.set_identity(cache_lang, item.original)
@@ -336,6 +345,7 @@ class TranslationService:
             if hit is not None:
                 valid, reason, _id = validate_candidate(key, item, hit)
                 if valid:
+                    check_term(text, hit)
                     result[key] = hit
                     if is_imported:
                         imported_count += 1

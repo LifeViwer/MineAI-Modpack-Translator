@@ -18,6 +18,12 @@ RU = {'api': 'ru', 'name': 'Russian', 'regex': '[А-Яа-яЁё]'}
 
 
 class LocalServiceTests(unittest.TestCase):
+    def test_dictionary_preserves_technical_names_and_markers(self):
+        from mineai.text_processing import TERMINOLOGY_FIXES, polish_translation
+        text = 'Настроить AE2 и A.E.2 [#0#]'
+        with patch.dict(TERMINOLOGY_FIXES, {'AE2': 'МЭ-сеть', 'A.E.2': 'Сеть'}, clear=True):
+            self.assertEqual(polish_translation(text), text)
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -174,3 +180,64 @@ class LocalServiceTests(unittest.TestCase):
         self.translate(prose, 'another_mod')
         self.assertEqual(set(engine.call_args.args[0]), set(prose))
         self.assertEqual(self.counts['failed'], 2)
+
+    @patch.object(KoboldEngine, '_request')
+    def test_russian_egg_hints_and_pipeline(self, fake):
+        labels = ['Cod Egg', 'Pig Egg', 'Horse Egg', 'Silverfish Egg', 'Cave Spider Egg']
+        strings = {str(k): v for k, v in enumerate(labels)}
+        expected = dict(zip(strings, ['Яйцо трески', 'Яйцо свиньи', 'Яйцо лошади',
+                                      'Яйцо чешуйницы', 'Яйцо пещерного паука']))
+        fake.return_value = json.dumps(expected)
+        self.callbacks.on_log = Mock()
+        with patch.dict(os.environ, {'MINEAI_MC_LANG_DIR': ''}):
+            self.assertEqual(self.translate(strings), expected)
+        prompt = fake.call_args.args[0]
+        for key, label in strings.items():
+            self.assertIn(f'{label.lower()} → {expected[key]}', prompt)
+        self.assertNotIn('Проверьте термин', str(self.callbacks.on_log.call_args_list))
+
+    @patch.object(KoboldEngine, '_request')
+    def test_term_warning_is_advisory_including_cache(self, fake):
+        strings = {'a': 'Diamond', 'b': 'DIAMOND', 'c': 'Iron Ingot', 'd': 'Pig Egg',
+                   'e': 'Place a diamond here', 'f': 'Cave Spider', 'g': 'PIG EGG'}
+        expected = {'a': 'Алмазом', 'b': 'Бриллиант', 'c': 'Железными слитками',
+                    'd': 'Яйцо коровы', 'e': 'Положите сюда камень', 'f': 'Пещерного паука', 'g': 'Яйцо свинья'}
+        fake.return_value = json.dumps(expected)
+        for _ in range(2):
+            self.callbacks.on_log = Mock()
+            self.assertEqual(self.translate(strings), expected)
+            warnings = [msg for (msg, color), _ in self.callbacks.on_log.call_args_list
+                        if color == 'yellow' and 'Проверьте термин' in msg]
+            self.assertEqual(len(warnings), 3, warnings)
+            self.assertIn('Бриллиант', str(warnings))
+            self.assertIn('Яйцо коровы', str(warnings))
+            self.assertIn('Яйцо свинья', str(warnings))
+        fake.assert_called_once()
+
+    @patch.object(KoboldEngine, '_request')
+    def test_scoped_terms_user_priority_and_no_rewriting(self, fake):
+        from mineai.text_processing import TERMINOLOGY_FIXES
+        strings = {'a': 'Shaft', 'b': 'Pig Egg', 'c': 'Open Pig [#0#]'}
+        expected = {'a': 'Шахта', 'b': 'Яйцо свинки', 'c': 'Открыть Pig [#0#]'}
+        fake.return_value = json.dumps(expected)
+        with patch.dict(TERMINOLOGY_FIXES, {'Pig': 'Свинка'}):
+            for context in ('Create', 'Other'):
+                self.callbacks.on_log = Mock()
+                self.assertEqual(self.translate(strings, context), expected)
+                prompt = fake.call_args.args[0]
+                self.assertEqual('shaft → Вал' in prompt, context == 'Create')
+                self.assertEqual('Проверьте термин' in str(self.callbacks.on_log.call_args_list), context == 'Create')
+                self.assertIn('pig → Свинка', prompt)
+                self.assertNotIn('Яйцо свиньи', prompt)
+            with patch.dict(TERMINOLOGY_FIXES, {'Shaft': 'Шахта'}):
+                self.translate(strings, 'Create')
+                self.assertIn('shaft → Шахта', fake.call_args.args[0])
+                self.assertNotIn('shaft → Вал', fake.call_args.args[0])
+
+    @patch.object(KoboldEngine, 'translate_batch')
+    def test_confirmed_mod_labels_only(self, engine):
+        for name in ('Balm', 'Curios', 'Trinkets'):
+            strings = {'name': name, 'line': f'Configure {name} now'}
+            engine.return_value = {'line': 'Настроить сейчас'}
+            self.assertEqual(self.translate(strings, name.lower())['name'], name)
+            self.assertEqual(set(engine.call_args.args[0]), {'line'})

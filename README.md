@@ -22,6 +22,8 @@ Start the local server on `localhost:5001` with one model listed by `/v1/models`
 
 For an in-memory run use PowerShell: `$env:MINEAI_CLEAN_CACHE='1'; .\MineAI_Translator.exe`. Remove the variable before restarting for normal caching. To supply Russian hints set `MINEAI_MC_LANG_DIR` to a directory with matching `en_us.json` and `ru_ru.json` from your game version. Up to 12 relevant terms are sent with the batch; English → Russian entries in `dictionary.json` take priority. Hints do not guarantee inflection. Without game files translation still works.
 
+Russian LLM hints include common Minecraft labels (e.g. `Horse Egg → Яйцо лошади`) and mod-specific terms (`Shaft → Вал` only in the Create mod context). English → Russian dictionary entries are hints, not search-and-replace rules. For standalone Russian labels, a yellow log warning flags possible conflicts with the glossary, including cache hits. The check compares short stems to allow inflections; it can miss errors or flag synonyms. It never rejects or rewrites a translation, and does not change approved memory.
+
 Known mod names and technical shortcuts are kept. Blank continuations and their preceding lines are retried separately. The log separates engine results, fallback, cache, preserved originals and failures. Retries are additional requests, not additional lines.
 
 ## Compatibility and limits
