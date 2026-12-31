@@ -498,7 +498,7 @@ class BatchLlmEngine(TranslationEngine):
             )
             if target_lang["api"] == "ru":
                 from mineai.engines.glossary import hints
-                prompt = hints(payload) + prompt
+                prompt = hints(payload, self.context if self.prompt_type == "mods" else "") + prompt
             callbacks.on_status(f"⏳ {self.label}: пакет {len(normal_keys)}...")
             try:
                 content = self._call_api(prompt, self.max_tokens)
