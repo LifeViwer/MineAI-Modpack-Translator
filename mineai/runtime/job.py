@@ -8,6 +8,7 @@ from mineai.cache import TranslationCache
 from mineai.config import ConfigManager
 from mineai.constants import LANGUAGES
 from mineai.engines.base import EngineCallbacks
+from mineai.engines.openrouter import endpoint_label
 from mineai.engines.service import TranslationService
 from mineai.output.pack_writer import PackWriter
 from mineai.processors.formatkit_books_pilot import FormatKitModpackAnalyzer as ModpackAnalyzer
@@ -198,7 +199,8 @@ class TranslationJob:
                 return
         elif options.engine == "ai" and options.ai_provider == "openrouter":
             model = self.config.get("OPENROUTER", "model")
-            self.on_log(f"🌐 OpenRouter: {model}", "cyan")
+            provider = endpoint_label(self.config.get("OPENROUTER", "api_url"))
+            self.on_log(f"🌐 {provider}: {model}", "cyan")
 
         pack_writer: PackWriter | None = None
         failed = False

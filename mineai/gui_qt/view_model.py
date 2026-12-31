@@ -52,6 +52,16 @@ class DashboardStats:
     remaining_lines: int
 
 
+def outcome_breakdown(snapshot) -> str:
+    text = tr("stats.breakdown", cache=snapshot.cached_strings,
+              protected=snapshot.protected_strings, fallback=snapshot.fallback_strings)
+    other = (snapshot.translated_strings - snapshot.ok_strings - snapshot.failed_strings
+             - snapshot.cached_strings - snapshot.protected_strings)
+    if other > 0:
+        text += tr("stats.unclassified", count=other)
+    return text
+
+
 def compact_runtime_status(text: str) -> str:
     """Remove dashboard metrics from JobState.get_full_status() text.
 
@@ -132,7 +142,9 @@ def engine_readiness(config, engine_label: str) -> tuple[bool, str]:
         model = config.get("OPENROUTER", "model").strip()
         if not model:
             return False, tr("ready.openrouter_model")
-        return True, f"OpenRouter · {model}"
+        from mineai.engines.openrouter import endpoint_label
+        label = endpoint_label(config.get("OPENROUTER", "api_url"))
+        return True, f"{label} · {model}"
     if engine == "ai":
         model_path = config.get("AI", "model_path").strip()
         if not model_path:

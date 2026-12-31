@@ -7,6 +7,9 @@ from mineai.gui_qt.i18n import translator
 
 _TEXT = {
     "ru": {
+        "stats.unclassified": " · Без категории: {count}",
+        "stats.breakdown": "Кэш / память переводов: {cache} · Оригинал сохранён: {protected} · Из успешных через резервный перевод: {fallback}",
+        "stats.accounting": "Очередь учитывает фильтры, поэтому может отличаться от анализа. Дубликаты считаются по исходным ключам. Пропущенные до очереди и отменённые до обработки строки не считаются ошибками.",
         "engine.local": "Локальный ИИ",
         "ready.google": "Google готов",
         "ready.deepl": "DeepL API настроен",
@@ -22,6 +25,9 @@ _TEXT = {
         "stats.rate": "{rate:.0f} строк/мин",
     },
     "en": {
+        "stats.unclassified": " · Unclassified: {count}",
+        "stats.breakdown": "Cache / TM: {cache} · Preserved: {protected} · Fallback successes: {fallback}",
+        "stats.accounting": "Queue filters can make the total differ from analysis. Duplicates count by source key. Entries skipped before queuing or cancelled before processing are not errors.",
         "engine.local": "Local AI",
         "ready.google": "Google ready",
         "ready.deepl": "DeepL API configured",
