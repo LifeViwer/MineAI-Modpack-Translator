@@ -62,18 +62,21 @@ def build_translation_prompt(
 ) -> str:
     blob = json.dumps(payload, ensure_ascii=False)
     prompts = load_prompts()
-    intro_template = prompts.get(prompt_type, get_default_prompts()["mods"])
+    defaults = get_default_prompts()
+    intro_template = prompts.get(prompt_type, defaults.get(prompt_type, defaults["mods"]))
     intro = intro_template.replace("{lang_name}", lang_name).replace("{context}", context)
-    tech_rules = prompts.get("technical", get_default_prompts()["technical"])
+    tech_rules = prompts.get("technical", defaults["technical"])
+
+    tech_rules = tech_rules.replace("{lang_name}", lang_name).replace("{context}", context)
 
     # --- ЯВНЫЙ СПИСОК МАРКЕРОВ: что именно нельзя менять ---
     from mineai.text_processing import PLACEHOLDER_PATTERN
     has_markers = any(PLACEHOLDER_PATTERN.search(v) for v in payload.values())
 
     if not has_markers:
-        # Убираем все упоминания о маркерах из промпта
-        tech_rules = re.sub(r'(?i)\n?.*\[#N#\].*', '', tech_rules)
-        tech_rules = re.sub(r'(?i)\n?.*markers.*', '', tech_rules)
+        # Only prune stock instructions: a custom line may contain other rules too.
+        if tech_rules == defaults["technical"]:
+            tech_rules = re.sub(r'(?i)\n?.*(?:\[#N#\]|markers).*', '', tech_rules)
         tech_rules = tech_rules.replace("{markers}", "")
         return f"{intro}\n\n{tech_rules.strip()}\n\nDATA:\n{blob}"
 

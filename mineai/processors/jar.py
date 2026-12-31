@@ -12,6 +12,7 @@ from mineai.json_utils import (
     load_lenient_json,
     path_to_key,
 )
+from mineai.mod_labels import archive_labels
 from mineai.mod_names import get_mod_name
 from mineai.output.pack_writer import PackWriter
 from mineai.processors.locale_keys import (
@@ -67,7 +68,7 @@ class JarProcessor:
         modified = False
 
         try:
-            with zipfile.ZipFile(jar_path, "r") as zin:
+            with zipfile.ZipFile(jar_path, "r") as zin, archive_labels(zin):
                 zout = (
                     zipfile.ZipFile(
                         temp_path,
