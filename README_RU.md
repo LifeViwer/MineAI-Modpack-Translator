@@ -56,6 +56,19 @@ python -m unittest discover -s tests -v
 
 Для сборки под Windows выполните `build.bat` в активированном окружении. Скрипт установит PyInstaller и создаст `dist\MineAI_Translator.exe`. CI запускает тесты в Linux и Windows и проверяет появление окна EXE. Для загрузки пакетов Python нужен интернет, ключ переводчика не требуется.
 
+## Память подтверждённых переводов (из исходников)
+
+По умолчанию выключена. Из корня репозитория запросите ключ из `C:\Minecraft\mods\demo-1.jar`. Проверьте исходник и защищённые фрагменты, подставьте напечатанный хеш вместо `HASH` и сохраните нумерованные маркеры без изменений. Для исправления повторите `--approve`. Используйте отдельную доверенную локальную базу: текст хранится открыто. Пример для PowerShell:
+
+```powershell
+python -m mineai.approved_memory approved.db C:\Minecraft demo-1.jar assets/demo/lang/en_us.json ru_ru greeting
+python -m mineai.approved_memory approved.db C:\Minecraft demo-1.jar assets/demo/lang/en_us.json ru_ru greeting --approve HASH "Привет [#0#]"
+$env:MINEAI_APPROVED_TM = (Resolve-Path approved.db).Path
+python translator.py
+```
+
+Участвуют только ожидающие перевода простые строки FormatKit из `assets/<namespace>/lang/en_us.json` в JAR. При совпадении локалей, ресурса, ключа, контекста, исходника и защищённых токенов перевод используется даже после переименования JAR, без машинного кэша и движка. Дубли между поставщиками, повторные ключи и некорректные записи идут обычным путём. В журнале: hits — совпадения, misses — промахи, ambiguous — неоднозначные, rejected — отклонённые. Машинный перевод не меняет подтверждения. Для проверки без памяти выполните `Remove-Item Env:MINEAI_APPROVED_TM -ErrorAction SilentlyContinue` перед запуском; обычный кэш и настройки остаются в силе.
+
 ## Лицензия
 
 [FormatKit](mineai_formatkit/LICENSE) распространяется по MIT. Отдельная лицензия всего Translator в этом репозитории не указана. Условия SDK не распространяются автоматически на всё приложение. Права на ресурсы модов остаются у их владельцев.

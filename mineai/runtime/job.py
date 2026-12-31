@@ -3,6 +3,7 @@ import time
 import traceback
 from dataclasses import dataclass
 
+from mineai.approved_memory import configured_memory
 from mineai.cache import TranslationCache
 from mineai.config import ConfigManager
 from mineai.constants import LANGUAGES
@@ -246,6 +247,8 @@ class TranslationJob:
             )
             callbacks = self._callbacks()
             jar_proc = JarProcessor(service, self.state, callbacks)
+            if options.translate_mods and jars:
+                jar_proc.memory = configured_memory(jars, self.on_log)
             loose_proc = LooseJsonProcessor(service, self.state, callbacks)
             snbt_proc = SnbtProcessor(service, self.state, callbacks)
             bq_proc = BQProcessor(service, self.state, callbacks)
