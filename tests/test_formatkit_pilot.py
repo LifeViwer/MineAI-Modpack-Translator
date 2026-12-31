@@ -18,7 +18,7 @@ from mineai.processors.formatkit_pilot import (
 
 
 RU = LANGUAGES["Русский"]
-EXPECTED_FORMATKIT_SHA = "9c37a90b3f1476b3d04ae77a2bd5e640d56ba6cd"
+EXPECTED_FORMATKIT_SHA = "3b07f06dab5806bd5368e8a30bfe995f982e1097"
 
 
 class FormatKitBridgeTests(unittest.TestCase):

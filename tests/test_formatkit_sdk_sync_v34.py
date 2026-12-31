@@ -43,7 +43,7 @@ def _canonical_git_text_bytes(path: Path) -> bytes:
 
 class FormatKitSdkSyncV34Tests(unittest.TestCase):
     def test_active_sdk_modules_are_exactly_pinned_to_formatkit_commit(self):
-        self.assertEqual(FORMATKIT_SOURCE_SHA, "9c37a90b3f1476b3d04ae77a2bd5e640d56ba6cd")
+        self.assertEqual(FORMATKIT_SOURCE_SHA, "3b07f06dab5806bd5368e8a30bfe995f982e1097")
         sdk_root = ROOT / "mineai_formatkit"
         for filename, expected_blob in FORMATKIT_VENDOR_BLOBS.items():
             payload = _canonical_git_text_bytes(sdk_root / filename)
