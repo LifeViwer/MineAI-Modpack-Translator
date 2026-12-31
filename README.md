@@ -32,6 +32,18 @@ The embedded [FormatKit 0.2.0 subset](https://github.com/LifeViwer/MineAI-Format
 
 Nothing found? Check the instance root and English source files. Missing output? Check write permissions, selected scopes, pack priority and the log. For authentication or quota errors verify the provider, key and model before retrying. Do not share settings or unredacted logs.
 
+## Optional source snapshots (source checkout)
+
+```
+python -m mineai.snapshots save old.zip old.json
+python -m mineai.snapshots save new.zip new.json
+python -m mineai.snapshots compare old.json new.json
+```
+
+Run from the repository root. Only FormatKit units in `assets/<namespace>/lang/en_us.json` inside a ZIP/JAR or its direct JAR members count (16 MiB per locale, 256 MiB per embedded JAR). No manifest downloads, books, config or quest files. Archives are read-only; save atomically replaces only a valid snapshot. No translations are stored or reused.
+
+Compare prints JSON counts and `[resource, key]` pairs. JAR names and outer folders do not matter. FormatKit source hashes include protected markers (`modified` vs `unchanged`). A rename is `removed` + `new`. Colliding or unstable keys are `ambiguous` even on one side; invalid inputs rejected by the parser abort the run.
+
 ## Source and build
 
 Use a clean Python 3.10 virtual environment and a desktop with Qt support. From the project root:
