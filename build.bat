@@ -17,7 +17,9 @@ if errorlevel 1 goto :syntax_error
 echo    Python sources are valid.
 
 echo [3/4] Running PyInstaller...
-python -m PyInstaller --noconfirm --clean --onefile --noconsole --icon="icon.ico" --add-data "icon.ico;." --name "MineAI_Translator" mineai\__main__.py
+python build_version.py
+if errorlevel 1 goto :build_error
+python -m PyInstaller --version-file "build\version.txt" --noconfirm --clean --onefile --noconsole --icon="icon.ico" --add-data "icon.ico;." --name "MineAI_Translator" mineai\__main__.py
 if errorlevel 1 goto :build_error
 
 if not exist "dist\MineAI_Translator.exe" goto :missing_exe

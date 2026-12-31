@@ -66,23 +66,33 @@ jobs:
         shell: pwsh
         run: |
           $exe = (Resolve-Path 'dist\MineAI_Translator.exe').Path
+          $version = '10.0.0 - BETAv18'
+          $info = (Get-Item $exe).VersionInfo
+          if ($info.FileVersion -cne $version -or $info.ProductVersion -cne $version -or
+              $info.FileVersionRaw -ne [version]'10.0.0.18' -or $info.ProductVersionRaw -ne [version]'10.0.0.18') {
+            throw "Unexpected EXE metadata: $info"
+          }
+          $title = "MineAI Modpack Translator — $version"
           $app = Start-Process $exe -WorkingDirectory $env:RUNNER_TEMP -PassThru
           try {
             # PyInstaller onefile launches the actual GUI as a child process.
             for ($i = 0; $i -lt 60; $i++) {
               Start-Sleep 1
               if ($app.HasExited) { throw 'EXE exited during startup' }
-              $gui = Get-Process MineAI_Translator | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -match 'MineAI' -and $_.Responding }
-              if ($gui) { Write-Host 'MineAI window ready'; break }
+              $gui = Get-Process MineAI_Translator | Where-Object {
+                $_.Parent.Id -eq $app.Id -and $_.Path -eq $exe -and $_.MainWindowHandle -ne 0 -and
+                $_.MainWindowTitle -ceq $title -and $_.Responding
+              }
+              if ($gui) { Write-Host "Verified $title"; break }
             }
-            if (-not $gui) { throw 'No responsive MineAI window' }
+            if (-not $gui) { throw "No responsive window titled $title" }
           } finally {
             if (-not $app.HasExited) { taskkill /PID $app.Id /T /F }
           }
-      - name: Upload BETAv17 Windows build
+      - name: Upload BETAv18 Windows build
         uses: actions/upload-artifact@v4
         with:
-          name: MineAI-Translator-BETAv17-Windows
+          name: MineAI-Translator-BETAv18-Windows
           path: dist/MineAI_Translator.exe
           if-no-files-found: error
           retention-days: 14
