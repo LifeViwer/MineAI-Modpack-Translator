@@ -17,6 +17,13 @@ class RequestCancelled(Exception):
     """Raised when the active translation job is cancelled between HTTP attempts."""
 
 
+def request_error(exc: requests.RequestException) -> str:
+    # Exception messages can contain URLs with credentials or query tokens.
+    if exc.response is not None:
+        return f"HTTP {exc.response.status_code}"
+    return type(exc).__name__
+
+
 def _is_retryable(exc: requests.RequestException) -> bool:
     if isinstance(exc, (requests.Timeout, requests.ConnectionError)):
         return True
@@ -89,7 +96,7 @@ def request_with_retry(
             else:
                 delay = base_delay * (2 ** (attempt - 1))
 
-            msg = f"{operation} (попытка {attempt}/{attempts}): {exc}. Повтор через {delay:.1f}с"
+            msg = f"{operation} (попытка {attempt}/{attempts}): {request_error(exc)}. Повтор через {delay:.1f}с"
             if on_log:
                 on_log(f"⚠️ {msg}", "yellow")
             else:

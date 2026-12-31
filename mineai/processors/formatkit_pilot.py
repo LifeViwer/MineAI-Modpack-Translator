@@ -141,6 +141,8 @@ class FormatKitJarProcessor(LegacyJarProcessor):
                 self.memory = None
             for uid in translated:
                 del pending[uid]
+            if translated and getattr(self.callbacks, "on_metric", None):
+                self.callbacks.on_metric("cached", len(translated))
             if translated and self.callbacks.on_progress:
                 self.callbacks.on_progress(len(translated))
         if pending:

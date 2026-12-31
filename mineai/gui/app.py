@@ -423,7 +423,9 @@ class TranslatorApp(ctk.CTk):
                 model = settings.get("OPENROUTER", "model").strip()
                 if not model:
                     return False, "Не выбрана модель OpenRouter"
-                return True, f"OpenRouter · {model}"
+                from mineai.engines.openrouter import endpoint_label
+                label = endpoint_label(settings.get("OPENROUTER", "api_url"))
+                return True, f"{label} · {model}"
             model_path = settings.get("AI", "model_path").strip()
             if not model_path:
                 return False, "Не выбрана локальная GGUF-модель"

@@ -119,12 +119,13 @@ def build_translation_prompt(
     separator = "\n\nDATA:\n"
     if separator not in prompt:
         return prompt
-    head, data = prompt.split(separator, 1)
+    head, data = prompt.rsplit(separator, 1)
     head = _renumber_rules(head)
     has_markers = any(PLACEHOLDER_PATTERN.search(value) for value in payload.values())
     if has_markers:
         safety = (
-            "STRUCTURAL SAFETY (runtime-enforced): preserve the exact [#N#] "
+            "STRUCTURAL SAFETY (runtime-enforced): Copy JSON keys exactly. "
+            "Return raw JSON only. Preserve the exact [#N#] "
             "sequence in SOURCE ORDER for every key. Never move, add, or duplicate "
             "markers, and never invent marker-like tokens."
         )

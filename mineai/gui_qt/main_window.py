@@ -51,7 +51,7 @@ from mineai.gui_qt.i18n import t, translator
 from mineai.gui_qt.i18n_runtime import tr as rt
 from mineai.gui_qt.log_model import LogEntry, LogSegment, entry_from_message, matches_entry, split_translation_message
 from mineai.gui_qt.theme import theme_qss
-from mineai.gui_qt.view_model import ENGINE_OPTIONS, compact_runtime_status, dashboard_columns, detected_source_roots, engine_readiness, format_duration, stats_from_snapshot
+from mineai.gui_qt.view_model import ENGINE_OPTIONS, compact_runtime_status, dashboard_columns, detected_source_roots, engine_readiness, format_duration, outcome_breakdown, stats_from_snapshot
 from mineai.gui_qt.widgets import Card, ElidedLabel, HelpMarker, LabeledValue, ScrollSafeComboBox, ScrollSafeSpinBox, SegmentedProgressBar, StatCard, StatusPill
 
 
@@ -529,6 +529,10 @@ class TranslatorQtWindow(QMainWindow):
             self.status_grid.addWidget(widget, 0, col)
             self.status_grid.setColumnStretch(col, 1)
         card.body.addLayout(self.status_grid)
+        self.outcome_details = QLabel()
+        self.outcome_details.setWordWrap(True)
+        self.outcome_details.setVisible(False)
+        card.body.addWidget(self.outcome_details)
         return card
 
     def _build_task_card(self) -> QWidget:
@@ -896,10 +900,11 @@ class TranslatorQtWindow(QMainWindow):
         self._start_worker("translation")
 
     def _start_worker(self, kind: str) -> None:
-        if self._worker and self._worker.is_alive():
+        if self._worker is not None:
             return
         self.job_state.start()
         self._runtime_ended_at = None
+        self._refresh_runtime_dashboard()
         self._clear_log()
         self._job = self._new_job()
         options = self._translation_options()
@@ -1016,6 +1021,9 @@ class TranslatorQtWindow(QMainWindow):
         frozen_now = self._runtime_ended_at if (not snapshot.is_running and self._runtime_ended_at is not None) else None
         stats = stats_from_snapshot(snapshot, now=frozen_now, eta_text=self.job_state.eta_text())
 
+        self.outcome_details.setVisible(bool(stats.total))
+        self.outcome_details.setText(outcome_breakdown(snapshot))
+        self.outcome_details.setToolTip(rt("stats.accounting"))
         if stats.total:
             total_text = f"{stats.processed:,} / {stats.total:,}".replace(",", " ")
             self.kpi_processed.value.setText(total_text)

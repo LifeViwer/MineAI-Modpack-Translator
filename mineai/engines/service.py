@@ -17,6 +17,9 @@ from mineai.language_validation import (
     uses_same_latin_script,
 )
 from mineai.engines.glossary import glossary, suspicious_term
+from mineai.local_terms import local_terms
+from mineai.mod_labels import is_mod_label
+from mineai.translation_quality import Consistency, structural_error, warnings
 from mineai.text_processing import (
     PLACEHOLDER_PATTERN, TERMINOLOGY_FIXES,
     apply_smart_glue,
@@ -50,10 +53,8 @@ def _count_fragment(text: str, fragment: str) -> int:
     return len(re.findall(pattern, text))
 
 
-def _preserve_original(text: str, mod_name: str = "") -> bool:
+def _preserve_original(text: str) -> bool:
     value = text.strip()
-    if value.istitle() and value.isalpha() and value.casefold() == mod_name.casefold():
-        return True
     return value in {"QuarryPlus", "FastTransferLib", "RebornCore", "BetterF3"} or bool(
         re.fullmatch(r"FPS\s*/\s*TPS\s*\(Alt\+F3\)|\[#\d+#\]\s*°[CF]|(?:Alt|Ctrl|Shift)\s*\+\s*\[#\d+#\]|"
                      r"\[#\d+#\](?:\s*/\s*\[#\d+#\]\s*RF|x\s*\[#\d+#\])", value)
@@ -97,10 +98,9 @@ def _validate_candidate(
                 f"ожидалось {expected_count}, получено {actual_count}",
                 False,
             )
-    if Counter(PLACEHOLDER_PATTERN.findall(candidate)) != Counter(
-        PLACEHOLDER_PATTERN.findall(item.original)
-    ):
-        return False, "изменены маркеры [#N#]", False
+    error = structural_error(item.original, candidate)
+    if error:
+        return False, error, False
     same_as_source = candidate.strip() == item.original.strip()
     if same_as_source:
         if target_lang["api"] == "en":
@@ -141,6 +141,8 @@ class TranslationService:
         self.ai_mode = ai_mode
         self.ai_batch = ai_batch
         self.ai_provider = ai_provider
+        self._quality = Consistency()
+        self._term_status = None
 
     def _cache_language(self, engine, lang, context, prompt_type, callbacks):
         code = lang["api"]
@@ -252,11 +254,8 @@ class TranslationService:
             *,
             validation_keys: tuple[str, ...] | None = None,
         ):
-            ok, reason, identity = _validate_candidate(item, text, target_lang)
-            if not ok:
-                return False, reason, identity
-            assert isinstance(text, str)
-            if candidate_validator is not None:
+            # Prefer the format-specific diagnostic; still enforce generic checks.
+            if candidate_validator is not None and isinstance(text, str) and text.strip():
                 keys = validation_keys or (owner_key,)
                 for validation_key in keys:
                     format_ok, format_reason = candidate_validator(validation_key, text)
@@ -266,17 +265,28 @@ class TranslationService:
                             format_reason or "нарушена структура формата",
                             False,
                         )
-            return True, None, identity
+            return _validate_candidate(item, text, target_lang)
 
         engine = self._build_engine(context, prompt_type)
         cache_lang = self._cache_language(engine, target_lang, context, prompt_type, callbacks)
 
         terms = glossary(context if prompt_type == "mods" else "")[0] if target_lang["api"] == "ru" else {}
 
-        def check_term(source, translated):
-            expected = suspicious_term(terms, source, translated)
+        if target_lang["api"] == "ru":
+            local = local_terms()
+            if self._term_status != local.status:
+                callbacks.on_log(local.status, 'cyan' if local.loaded else 'yellow')
+                self._term_status = local.status
+
+        def check_term(source, translated, origin):
+            expected = suspicious_term(terms, source, translated) if terms else None
             if expected:
-                callbacks.on_log(f"⚠️ Проверьте термин: {source} → {translated} (ориентир: {expected})", "yellow")
+                callbacks.on_log(f"⚠️ Проверьте термин: {source[:120]} → {translated[:120]} (ориентир: {expected})", "yellow")
+            scope = (cache_lang, context, target_lang.get('file'), prompt_type, origin)
+            conflict = self._quality.observe(scope, source, translated)
+            for reason in (*warnings(source, translated), conflict):
+                if reason:
+                    callbacks.on_log(f'⚠️ {reason}: {source[:120]} → {translated[:120]}', 'yellow')
 
         def commit(owner_key: str, text: object, source_label: str) -> bool:
             item = pending[owner_key]
@@ -298,7 +308,7 @@ class TranslationService:
             assert isinstance(text, str)
             for key in output_keys:
                 result[key] = text
-            check_term(item.original, text)
+            check_term(item.original, text, source_label)
             accepted.add(owner_key)
             if identity:
                 self.cache.set_identity(cache_lang, item.original)
@@ -331,9 +341,11 @@ class TranslationService:
             if not callbacks.should_run():
                 break
             callbacks.wait_if_paused()
+            if not callbacks.should_run():
+                break
             if smart_glue:
                 text = apply_smart_glue(text)
-            if _preserve_original(text, context if prompt_type == "mods" else ""):
+            if _preserve_original(text) or (prompt_type == 'mods' and is_mod_label(key, text, context)):
                 result[key] = text
                 bump()
                 metric("protected")
@@ -345,7 +357,7 @@ class TranslationService:
             if hit is not None:
                 valid, reason, _id = validate_candidate(key, item, hit)
                 if valid:
-                    check_term(text, hit)
+                    check_term(text, hit, 'import' if is_imported else 'cache')
                     result[key] = hit
                     if is_imported:
                         imported_count += 1

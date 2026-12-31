@@ -4,6 +4,7 @@ from functools import lru_cache
 
 from mineai.constants import DICT_FILE, IGNORE_TERMS
 from mineai.io_utils import atomic_write_text
+from mineai.mod_labels import protect_references
 
 
 _IGNORE_TERMS_CASEFOLD = frozenset(
@@ -135,7 +136,8 @@ def mask_protected_fragments(text: str) -> tuple[str, dict[str, str]]:
         mapping[token] = match.group(0)
         return token
 
-    masked = IGNORE_PATTERN.sub(replacer, FORMAT_PATTERN.sub(replacer, text))
+    masked = protect_references(FORMAT_PATTERN.sub(replacer, text), replacer)
+    masked = IGNORE_PATTERN.sub(replacer, masked)
     masked = re.sub(r"\s+", " ", masked).strip()
     return masked, mapping
 
