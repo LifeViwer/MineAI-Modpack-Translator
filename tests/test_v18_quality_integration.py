@@ -71,3 +71,15 @@ class Integration(unittest.TestCase):
             self.assertEqual(result, batch.return_value)
         self.assertEqual(sum('vTEST' in msg for msg in self.logs), 1)
         self.assertFalse(any('одинаковый перевод' in msg for msg in self.logs))
+
+    @patch.object(KoboldEngine, 'translate_batch')
+    def test_format_order(self, batch):
+        source = {'a': 'Player %s scored %d'}
+        bad = 'Счёт %d у игрока %s'
+        batch.return_value = {'a': bad}
+        self.assertNotEqual(self.translate(source), batch.return_value)
+        batch.return_value = {'a': 'Игрок %s набрал %d'}
+        with patch.object(self.service.cache, 'get', return_value=(bad, False)):
+            self.assertEqual(self.translate(source), batch.return_value)
+        batch.return_value = {'a': 'Счёт %2$d у игрока %1$s'}
+        self.assertEqual(self.translate({'a': 'Player %1$s scored %2$d'}), batch.return_value)

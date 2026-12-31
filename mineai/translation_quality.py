@@ -13,7 +13,13 @@ _NAME = re.compile(r'\b(?:the|a|an) ((?:[A-Z][a-z]+ ){1,4}[A-Z][a-z]+)\b')
 def structural_error(source, translated):
     if Counter(PLACEHOLDER_PATTERN.findall(source)) != Counter(PLACEHOLDER_PATTERN.findall(translated)):
         return 'изменены маркеры [#N#]'
-    if Counter(FORMAT_PATTERN.findall(source)) != Counter(FORMAT_PATTERN.findall(translated)):
+    before = FORMAT_PATTERN.findall(source)
+    after = FORMAT_PATTERN.findall(translated)
+    # Explicit indices travel with the argument; %% and %n consume none.
+    def implicit(tokens):
+        return [t for t in tokens if t.startswith('%') and '$' not in t and not t.endswith(('%', 'n'))]
+
+    if Counter(before) != Counter(after) or implicit(before) != implicit(after):
         return 'изменены управляющие коды или форматирование'
     return None
 
