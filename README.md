@@ -1,6 +1,6 @@
 # MineAI Modpack Translator
 
-[Русский](README_RU.md) · [Windows builds](https://github.com/LifeViwer/MineAI-Modpack-Translator/actions/workflows/tests.yml)
+[Русский](README_RU.md) · [Changelog](CHANGELOG.md) · [Windows builds](https://github.com/LifeViwer/MineAI-Modpack-Translator/actions/workflows/tests.yml)
 
 A desktop app for translating English resources in **Minecraft Java Edition** instances. It reads mod JARs and loose resources, sends selected strings to a translation engine, and writes localized files and packs. Test on a **copy** of an installed instance, not a launcher export ZIP or a live server. Back up `config`, `kubejs` and existing translations first: loose files can be written outside the pack.
 
