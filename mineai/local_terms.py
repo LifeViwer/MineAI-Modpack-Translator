@@ -68,7 +68,7 @@ def _load(folder, version, stamps, user):
             reason = f'{len(terms)} пар' if terms else 'нет подходящих пар'
         except (OSError, ValueError, RecursionError):
             reason = f'{name}: файл недоступен или некорректен'
-    status = (f'Minecraft en_us/ru_ru: {folder!r}, версия (заявлена): {version}; '
+    status = (f'Minecraft en_us/ru_ru: {folder if folder.isprintable() else repr(folder)}, версия (заявлена): {version}; '
               f'{reason}; словарь пользователя: {len(user)}; без загрузки из сети')
     loaded = bool(terms)
     # A user noun also supersedes compounds supplied by the game using that noun.
