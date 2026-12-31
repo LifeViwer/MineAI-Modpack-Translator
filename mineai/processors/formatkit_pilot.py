@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from mineai import approved_memory
 from mineai.formatkit_bridge import (
     FORMATKIT_SOURCE_SHA,
     build_locale_output,
@@ -16,6 +17,7 @@ from mineai.processors.selection import skip_threshold_reached
 class FormatKitJarProcessor(LegacyJarProcessor):
     """Pilot JAR processor: FormatKit owns recognized Minecraft locale structure."""
 
+    memory = None
     _is_extra_locale = staticmethod(legacy_lang.matches)
 
     def _process_lang_entry(
@@ -128,14 +130,27 @@ class FormatKitJarProcessor(LegacyJarProcessor):
             )
 
         translated: dict[str, str] = {}
-        if work.pending:
+        pending = dict(work.pending)
+        if pending and self.memory is not None:
+            try:
+                translated = self.memory.recall(
+                    item.filename, target_lang['file'], work, self.callbacks.on_log
+                )
+            except approved_memory.ERRORS as exc:
+                self.callbacks.on_log(f'TM disabled: {exc}', 'yellow')
+                self.memory = None
+            for uid in translated:
+                del pending[uid]
+            if translated and self.callbacks.on_progress:
+                self.callbacks.on_progress(len(translated))
+        if pending:
             self.callbacks.on_log(
                 f"⚡ Перевод {mod_name} [Интерфейс/FormatKit] — "
-                f"{len(work.pending)} строк",
+                f"{len(pending)} строк",
                 "cyan",
             )
-            translated = self.service.translate_dict(
-                dict(work.pending),
+            machine = self.service.translate_dict(
+                pending,
                 target_lang,
                 self.callbacks,
                 context=mod_name,
@@ -144,6 +159,7 @@ class FormatKitJarProcessor(LegacyJarProcessor):
                 ),
                 preserve_source_structure=True,
             )
+            translated.update({k: v for k, v in machine.items() if k in pending})
 
         if not self.state.should_run():
             return False

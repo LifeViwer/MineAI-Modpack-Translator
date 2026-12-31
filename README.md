@@ -56,6 +56,19 @@ python -m unittest discover -s tests -v
 
 On Windows run `build.bat` from the activated environment. It installs PyInstaller and creates `dist\MineAI_Translator.exe`. CI tests Linux and Windows and checks the packaged window at startup. Building requires network access to Python packages, not a translation API key.
 
+## Optional approved translation memory (source checkout)
+
+Off by default. From the repository root, preview a key in `C:\Minecraft\mods\demo-1.jar`. Review the source and protected fragments, replace `HASH` with the printed source hash, and preserve the numbered markers exactly. Repeat `--approve` to correct a translation. Use a separate trusted local database; it contains plain text. PowerShell example:
+
+```powershell
+python -m mineai.approved_memory approved.db C:\Minecraft demo-1.jar assets/demo/lang/en_us.json ru_ru greeting
+python -m mineai.approved_memory approved.db C:\Minecraft demo-1.jar assets/demo/lang/en_us.json ru_ru greeting --approve HASH "Привет [#0#]"
+$env:MINEAI_APPROVED_TM = (Resolve-Path approved.db).Path
+python translator.py
+```
+
+Only pending plain FormatKit strings in JAR `assets/<namespace>/lang/en_us.json` qualify. Exact matches survive JAR renames and bypass the machine cache and engine. Locale, resource, key, context, source and protected tokens must match. Duplicate providers/aliases and invalid entries fall back to normal processing. Logs show hits, misses, ambiguous and rejected strings. Machine translations never update approvals. For a clean test, run `Remove-Item Env:MINEAI_APPROVED_TM -ErrorAction SilentlyContinue` before starting; existing machine caches and settings remain in effect.
+
 ## Licensing
 
 [FormatKit](mineai_formatkit/LICENSE) is MIT-licensed. This checkout does not specify a separate license for the Translator as a whole; do not assume the SDK license covers it. Mod resources remain subject to their own terms.
