@@ -1,0 +1,31 @@
+# Changelog
+
+[Русский](CHANGELOG_RU.md) · [Release note template](docs/release-notes-template.md)
+
+## Unreleased — BETAv17 development
+
+**Status:** merged into `main` through [`144c2da`](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/144c2da96f65b128890426aef26dca466bd61549) on 2026-12-31. This is a development summary of PRs #25–#30, not a published release or a complete historical changelog.
+
+### Highlights
+
+- Use the Qt desktop translator with a pinned FormatKit SDK subset, and opt into Vanilla/Forge legacy JAR translations via `MINEAI_FORMATKIT_LEGACY_LANG=1`. ([PR #25](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/25) · [commit `e63bed9`](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/e63bed92ef0f47b82c564eec3dec45287b629a1b) · [`main_window.py`](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/e63bed92ef0f47b82c564eec3dec45287b629a1b/mineai/gui_qt/main_window.py) · [`legacy_lang.py`](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/e63bed92ef0f47b82c564eec3dec45287b629a1b/mineai/processors/legacy_lang.py))
+- Create and compare source locale snapshots across modpack versions without reusing translations automatically. The CLI covers English asset JSON in ZIP/JAR files and directly embedded JARs. ([PR #28](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/28) · [commit `7fcc49f`](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/7fcc49fa6151f9cd47ba9df367789d449614879d) · [`snapshots.py`](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/7fcc49fa6151f9cd47ba9df367789d449614879d/mineai/snapshots.py))
+- Reuse explicitly human-approved plain JAR locale translations via persistent SQLite memory, disabled by default; ambiguous or invalid entries are not accepted automatically. ([PR #29](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/29) · [commit `9ad170f`](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/9ad170fec36feb7b8e5182c1a19323e2df4a6264) · [`approved_memory.py`](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/9ad170fec36feb7b8e5182c1a19323e2df4a6264/mineai/approved_memory.py))
+
+### Changes
+
+- Expose standalone translation-entry, SQLite memory and XLIFF APIs through the vendored SDK; translating does not automatically access that memory. ([PR #27](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/27) · [commit `e269901`](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/e2699017a5c363332ba0158fc3660a30b67b56aa) · [`translation_memory.py`](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/e2699017a5c363332ba0158fc3660a30b67b56aa/mineai_formatkit/translation_memory.py) · [`xliff.py`](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/e2699017a5c363332ba0158fc3660a30b67b56aa/mineai_formatkit/xliff.py))
+- Add Russian glossary hints for common Minecraft labels and mod-specific context, plus yellow advisory warnings for possible mismatches, including cache hits. Warnings do not rewrite or reject a translation. ([PR #30](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/30) · [commit `144c2da`](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/144c2da96f65b128890426aef26dca466bd61549) · [`glossary.py`](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/144c2da96f65b128890426aef26dca466bd61549/mineai/engines/glossary.py) · [`service.py`](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/144c2da96f65b128890426aef26dca466bd61549/mineai/engines/service.py))
+
+### Fixes
+
+- Isolate local LLM cache reuse by model and prompt context, retry invalid translation keys and distinguish terminal outcomes from retries and cache hits in the log. ([PR #26](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/26) · [commit `3351932`](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/3351932ed02d3b06486edc3b4c58d44154c1edf1) · [`service.py`](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/3351932ed02d3b06486edc3b4c58d44154c1edf1/mineai/engines/service.py))
+- Treat English-to-Russian dictionary entries as hints rather than unconditional replacements, protecting technical names such as AE2 and placeholders. ([PR #30](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/30) · [commit `144c2da`](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/144c2da96f65b128890426aef26dca466bd61549) · [`text_processing.py`](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/144c2da96f65b128890426aef26dca466bd61549/mineai/text_processing.py))
+
+### Validation and limitations
+
+- [PR #30](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/30) reports 293 tests run, 8 skipped, no failures with mocked providers. The local service at `localhost:5001` was unavailable.
+- The [#29 offline FTB Evolution 1.42.0 check](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/29) reported 379 pending entries without approved memory and 378 with one approved entry across both runs. No second real archive was available; version differences and JAR update behavior were tested synthetically in [#28](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/28) and [#29](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/29).
+- [#25](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/25) reports offline FTB export with identical output bytes on replay and no second-pass calls; no live paid provider or in-game certification was claimed. No signed release is certified by these PR results.
+
+**Development comparison:** [PR #25 through #30](https://github.com/LifeViwer/MineAI-Modpack-Translator/compare/d71b15c016adef5adfcb2835ac415bdc646a72af...144c2da96f65b128890426aef26dca466bd61549).
