@@ -2,8 +2,8 @@
 
 Every functional parser/reconstruction module vendored in this directory is a
 byte-for-byte copy from LifeViwer/MineAI-FormatKit at ``FORMATKIT_SOURCE_SHA``.
-This small facade intentionally exports only the already-certified MineAI pilot
-slice so syncing the SDK cannot silently enable unrelated formats.
+This small facade intentionally exports the pilot adapters and standalone translation
+APIs so syncing the SDK cannot silently enable unrelated formats.
 """
 
 from .config_locales import CollapsibleGroupsConfigLangJsonAdapter, JaopcaConfigLangJsonAdapter
@@ -17,8 +17,11 @@ from .modonomicon import (
     ModonomiconBookJsonAdapter as _SdkModonomiconBookJsonAdapter,
 )
 from .patchouli_safe import PatchouliBookJsonAdapter
+from .translation_memory import SqliteTranslationMemory
+from .transport import TranslationEntry
+from .xliff import XliffInterchange
 
-FORMATKIT_SOURCE_SHA = "9c37a90b3f1476b3d04ae77a2bd5e640d56ba6cd"
+FORMATKIT_SOURCE_SHA = "3b07f06dab5806bd5368e8a30bfe995f982e1097"
 FORMATKIT_PILOT_HARDENING = (
     "sdk-sync-v3.4.1:current-main+host-exact-order+per-unit-fallback+semantic-anchor+description-id-guards"
 )
@@ -42,8 +45,12 @@ FORMATKIT_VENDOR_BLOBS = {
     "patchouli_base.py": "27417f507cba377b846972d7b8ea3a87334e1675",
     "patchouli_safe.py": "9d9f4e94103c45a96e41a668bce5680019bc2c7b",
     "properties.py": "c71e33b552a5c99bb59f4fbb14f0dd4ad70252af",
+    "protected_tokens.py": "e62fdc5de91b80f45620c276c002f208e5e3f7b5",
     "runtime_locale.py": "aed4cdf34207c6b7cd38f9bf209c3f8113ba441f",
     "structured_locale.py": "37d80a343db24d28adc8c711143813bb384ad3de",
+    "translation_memory.py": "3908e5ca258048a027fbff4a3451827c4fa6ffaa",
+    "transport.py": "56dfd6169eb1bfee1ad9f09143fecc2a9a544b06",
+    "xliff.py": "16aa22e03d57635960e7c96878acd3d857809308",
 }
 
 # Long-standing public aliases remain the current upstream public adapters.
@@ -73,7 +80,10 @@ __all__ = [
     "ModonomiconBookJsonAdapter",
     "PatchouliBookJsonAdapter",
     "ProtectedFragment",
+    "SqliteTranslationMemory",
+    "TranslationEntry",
     "TranslationPlan",
     "TranslationUnit",
     "ValidationError",
+    "XliffInterchange",
 ]
