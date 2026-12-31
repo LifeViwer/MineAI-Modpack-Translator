@@ -18,13 +18,15 @@
 
 - Сохранены сообщения валидатора формата, повреждённое форматирование отклоняется. [#32](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/32) · [a362b26](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/a362b261dffff3a411e7cba69623405bc4c03590) · [mineai/engines/service.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/a362b261dffff3a411e7cba69623405bc4c03590/mineai/engines/service.py)
 
+- Сохранён порядок неявных аргументов форматирования, исправлен вывод путей Windows. [#32](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/32) · [89869ec](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/89869ecf9461119e341a4165ae6bc285a765f54d) · [validation](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/89869ecf9461119e341a4165ae6bc285a765f54d/mineai/translation_quality.py) · [29eef20](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/29eef2076b607c7700a18ec81e9b81edfaa94f22) · [paths](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/29eef2076b607c7700a18ec81e9b81edfaa94f22/mineai/local_terms.py)
+
 ### Validation and limitations
 
-Локально: 318 успешно, 9 пропущено. FTB Evolution 1.42.0: повтор с имитацией переводчика. Модель и игра не проверены.
+Локально: 319 успешно, 9 пропущено. FTB Evolution 1.42.0: повтор с имитацией переводчика. Модель и игра не проверены.
 
 ### Full changelog
 
-[Candidate: BETAv17 → BETAv18](https://github.com/LifeViwer/MineAI-Modpack-Translator/compare/9f91189ee0a759df50e5fb0d96d0c05750d10feb...d6e269c236b0ba3f6a839f4daedcb7da33ab7a66)
+[Candidate: BETAv17 → BETAv18](https://github.com/LifeViwer/MineAI-Modpack-Translator/compare/9f91189ee0a759df50e5fb0d96d0c05750d10feb...29eef2076b607c7700a18ec81e9b81edfaa94f22)
 
 ## разработка BETAv17
 
