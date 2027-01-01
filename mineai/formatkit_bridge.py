@@ -145,6 +145,16 @@ def plan_locale_work(
     )
 
 
+def _command_error(unit, candidate):
+    # The locale adapter protects the command root, not its literal arguments.
+    for fragment in unit.protected:
+        if fragment.value == '/omegamute':
+            literal = f"'{fragment.placeholder} listen all'"
+            if literal in unit.text and literal not in candidate:
+                return f"FormatKit: preserve command {literal}"
+    return None
+
+
 def validate_locale_candidate(
     work: FormatKitLocaleWork,
     unit_id: str,
@@ -160,6 +170,9 @@ def validate_locale_candidate(
 
     if unit_id not in work.units_by_id:
         return False, f"FormatKit: unknown translation unit {unit_id}"
+    error = _command_error(work.units_by_id[unit_id], candidate)
+    if error:
+        return False, error
     try:
         work.planner.adapter.apply(work.plan.source_plan, {unit_id: candidate})
     except (ValidationError, ValueError) as exc:
@@ -186,7 +199,9 @@ def build_locale_output(
 
     values = dict(work.passthrough)
     for unit_id in work.pending:
-        values[unit_id] = translated.get(unit_id, work.units_by_id[unit_id].text)
+        unit = work.units_by_id[unit_id]
+        candidate = translated.get(unit_id, unit.text)
+        values[unit_id] = unit.text if _command_error(unit, candidate) else candidate
     try:
         return work.planner.build(work.plan, values)
     except (ValidationError, ValueError):

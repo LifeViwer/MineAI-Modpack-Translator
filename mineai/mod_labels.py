@@ -78,7 +78,8 @@ def is_mod_label(key, text, context):
         return False
     if re.fullmatch(r'config\.\w+\.plugin_\w+\.\w+', key, re.I):
         return True
-    if name == context.casefold() and '.' not in key and key.casefold() not in {'description', 'tooltip', 'text'}:
+    # Create is also a common UI action; require a label key below.
+    if name != 'create' and name == context.casefold() and '.' not in key and key.casefold() not in {'description', 'tooltip', 'text'}:
         return True
     return bool(re.fullmatch(r'(?:name|modname|mod[._-]name|(?:mod|dependency|itemgroup|creativetab)\..+|.+\.modname)', key, re.I))
 
@@ -96,7 +97,8 @@ def protect_references(text, replace):
         prefix = text[max(0, match.start() - 64):match.start()]
         following = last is not None and re.fullmatch(r'\s*(?:,(?:\s*(?:and|or))?|and|or|&)\s*', text[last:match.start()], re.I)
         setting = re.match(r'\s+(?:compat(?:ibility)?|integration)\b', text[match.end():], re.I)
-        if match[0][0].isupper() and (_REFERENCE.search(prefix) or following or setting):
+        exclusive = re.match(r'\s+only,\s+(?:currently\s+)?not compatible with\s+', text[match.end():], re.I)
+        if match[0][0].isupper() and (_REFERENCE.search(prefix) or following or setting or exclusive):
             last = match.end()
             return replace(match)
         return match[0]
