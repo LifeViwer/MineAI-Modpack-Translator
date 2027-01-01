@@ -36,5 +36,6 @@ def hints(payload, context='', source=None):
     selected = selected_hints(payload, glossary(context, source)[0], source.overrides)
     if not selected:
         return ''
-    return ('Термины: склоняй по контексту (X Egg → Яйцо + родительный падеж). '
+    return ('Термины: используй только перевод справа, склоняй по контексту. '
+            'Не копируй стрелки и словарные пары в ответ. Для Egg используй родительный падеж. '
             + selected + '\n')

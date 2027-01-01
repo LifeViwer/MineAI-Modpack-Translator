@@ -11,6 +11,8 @@ _NAME = re.compile(r'\b(?:the|a|an) ((?:[A-Z][a-z]+ ){1,4}[A-Z][a-z]+)\b')
 
 
 def structural_error(source, translated):
+    if translated.count('→') > source.count('→'):
+        return 'не копируйте словарную пару со стрелкой; верните только перевод'
     if Counter(PLACEHOLDER_PATTERN.findall(source)) != Counter(PLACEHOLDER_PATTERN.findall(translated)):
         return 'изменены маркеры [#N#]'
     before = FORMAT_PATTERN.findall(source)
@@ -147,40 +149,60 @@ def semantic_review(source, translated, terms=None):
     actual = _words(translated)
     label = ' '.join(_words(source))
     terms = terms or {}
+    if re.search(r'\beggs? drop chances?\b', label):
+        if not any(w.startswith(('выпад', 'выпас', 'выпал', 'дроп')) for w in actual):
+            return 'возможно, пропущено выпадение яйца'
+        if not any(w.startswith(('шанс', 'вероятност', 'процент')) for w in actual):
+            return 'возможно, пропущена вероятность выпадения яйца'
     if label in terms and _words(terms[label]) == actual:
         return None
-    for name in _NAME.finditer(source):
-        parts = set(_words(name[1]))
+    names = [m[1] for m in _NAME.finditer(source)]
+    if len(label.split()) > 1 and set(label.split()) <= _NAME_PARTS.keys():
+        names.append(source)
+    for name in names:
+        parts = set(_words(name))
         expected = parts & _NAME_PARTS.keys()
-        known = terms.get(name[1].casefold())
+        known = terms.get(name.casefold())
         if known and not _present(known, actual):
-            return f'проверьте название {name[1]}'
+            return f'проверьте название {name}'
         if expected and not known:
             found = _concepts(actual, _NAME_PARTS) | (set(actual) & _NAME_PARTS.keys())
             # Conventional Russian localization of Bunny Hoppers as bunny boots.
             if expected == {'bunny', 'hoppers'} and found == {'bunny', 'boots'}:
                 continue
             if found != expected:
-                return f'проверьте состав названия {name[1]}'
+                return f'проверьте состав названия {name}'
     egg = re.search(r'\b(?:spawn )?eggs?\b', label)
     if egg:
         prefix = label[:egg.start()].strip()
         if prefix:
             if not any(w.startswith(('яйц', 'яиц')) for w in actual):
                 return 'возможно, пропущено яйцо'
-            entity = next((e for e in _ENTITIES if (' ' + prefix).endswith(' ' + e)), None)
-            if not entity and prefix in terms and not _present(terms[prefix], actual):
-                return f'проверьте существо: {prefix}'
+            # Match the most specific known suffix before considering its head noun.
+            parts = prefix.split()
+            entity = next((term for i in range(max(0, len(parts) - 8), len(parts))
+                           if (term := ' '.join(parts[i:])) in terms or term in _ENTITIES), None)
             if entity:
+                if entity not in _ENTITIES:
+                    if not _present(terms[entity], actual):
+                        return f'проверьте существо: {entity} → {terms[entity]}'
+                    expected = _concepts(_words(terms[entity]), _ENTITIES)
+                else:
+                    expected = {entity}
+                    # Stacked mob names retain both concepts even without a game glossary.
+                    modifier = prefix.removesuffix(entity).strip()
+                    if modifier in _ENTITIES:
+                        expected.add(modifier)
+                        entity = prefix
                 found = _concepts(actual, _ENTITIES)
                 # Descriptive synonyms include a base mob (пустынный зомби).
                 if entity == 'husk' and any(w.startswith('пустынн') for w in actual):
                     found.discard('zombie')
                 if entity == 'bogged' and any(w.startswith('болотн') for w in actual):
                     found.discard('skeleton')
-                if entity in terms and _present(terms[entity], actual):
+                if entity in _ENTITIES and entity in terms and _present(terms[entity], actual):
                     found.add(entity)
-                if found != {entity}:
+                if found != expected:
                     return f'проверьте существо: {entity}'
                 return None
     words = label.split()

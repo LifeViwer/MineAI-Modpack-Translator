@@ -10,6 +10,7 @@ class RuntimeSignals(QObject):
     status = pyqtSignal(str, object)
     row = pyqtSignal(str, str, str, int, int, int)
     model_checked = pyqtSignal(int, str)
+    terms_finished = pyqtSignal(object, str, str)
     worker_finished = pyqtSignal(str)
     worker_failed = pyqtSignal(str, str)
 

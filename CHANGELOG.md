@@ -2,6 +2,32 @@
 
 [Русский](CHANGELOG_RU.md) · [Release note template](docs/release-notes-template.md)
 
+## Unreleased — 10.0.0 - BETAv18.2
+
+### Highlights
+
+- Download verified Mojang language files without installing Minecraft. Select Auto, download once, then reuse offline. [#35](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/35) · [d8f95c1](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/d8f95c110c588cdd202511ea99cd215b0ddf073e) · [mineai/minecraft_resources.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/d8f95c110c588cdd202511ea99cd215b0ddf073e/mineai/minecraft_resources.py)
+
+### Changes
+
+- Updated default prompts for mods, books, quests and technical text. Custom prompts remain editable. [#35](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/35) · [d8f95c1](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/d8f95c110c588cdd202511ea99cd215b0ddf073e) · [mineai/engines/llm_common.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/d8f95c110c588cdd202511ea99cd215b0ddf073e/mineai/engines/llm_common.py)
+
+- Connection labels and dictionary counts distinguish terms from post-processing. Job starts wait for terminology downloads. [#35](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/35) · [d8f95c1](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/d8f95c110c588cdd202511ea99cd215b0ddf073e) · [mineai/gui_qt/main_window.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/d8f95c110c588cdd202511ea99cd215b0ddf073e/mineai/gui_qt/main_window.py)
+
+### Fixes
+
+- Protect mod names in compatibility settings and recognize loader-qualified contexts. [#35](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/35) · [d8f95c1](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/d8f95c110c588cdd202511ea99cd215b0ddf073e) · [mineai/mod_labels.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/d8f95c110c588cdd202511ea99cd215b0ddf073e/mineai/mod_labels.py)
+
+- Recognize compound mob names, check egg drop probabilities and reject added glossary arrows, including on cache reads. [#35](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/35) · [d8f95c1](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/d8f95c110c588cdd202511ea99cd215b0ddf073e) · [mineai/translation_quality.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/d8f95c110c588cdd202511ea99cd215b0ddf073e/mineai/translation_quality.py)
+
+### Validation and limitations
+
+- 382 offline tests; live local generation and Mojang 1.21.1 checked separately. Review grammar and meaning manually. No in-game testing. Legacy .lang-only downloads are unsupported. [#35](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/35) · [d8f95c1](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/d8f95c110c588cdd202511ea99cd215b0ddf073e) · [docs/TERMS182.md](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/d8f95c110c588cdd202511ea99cd215b0ddf073e/docs/TERMS182.md)
+
+### Full changelog
+
+[Candidate: v9.3.1-beta → BETAv18.2](https://github.com/LifeViwer/MineAI-Modpack-Translator/compare/v9.3.1-beta...d8f95c110c588cdd202511ea99cd215b0ddf073e)
+
 ## Unreleased — 10.0.0 - BETAv18.1
 
 ### Highlights

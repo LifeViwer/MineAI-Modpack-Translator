@@ -75,6 +75,15 @@ def _can_cache_identity(original: str) -> bool:
     return False
 
 
+def protected_fragment_error(mapping, candidate):
+    for fragment, expected_count in Counter(mapping.values()).items():
+        actual_count = _count_fragment(candidate, fragment)
+        if actual_count != expected_count:
+            return (f"изменён защищённый фрагмент {fragment!r}: "
+                    f"ожидалось {expected_count}, получено {actual_count}")
+    return None
+
+
 def _validate_candidate(
     item: EngineItem,
     candidate: object,
@@ -89,15 +98,9 @@ def _validate_candidate(
     for marker in _PROMPT_LEAK_MARKERS:
         if marker in lowered:
             return False, f"эхо промпта: {marker}", False
-    for fragment, expected_count in Counter(item.mapping.values()).items():
-        actual_count = _count_fragment(candidate, fragment)
-        if actual_count != expected_count:
-            return (
-                False,
-                f"изменён защищённый фрагмент {fragment!r}: "
-                f"ожидалось {expected_count}, получено {actual_count}",
-                False,
-            )
+    error = protected_fragment_error(item.mapping, candidate)
+    if error:
+        return False, error, False
     error = structural_error(item.original, candidate)
     if error:
         return False, error, False
