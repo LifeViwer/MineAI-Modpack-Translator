@@ -27,12 +27,52 @@ def structural_error(source, translated):
 
 
 def _words(text):
-    return re.findall('[а-яa-z]+', text.casefold().replace('ё', 'е'))
+    text = text.casefold().replace('ё', 'е')
+    if '\u0301' in text:
+        text = re.sub('(?<=[аеёиоуыэюя])\u0301', '', text)
+    return re.findall('[а-яa-z]+', text)
+
+
+# Whole tokens for nouns whose short prefixes lose or conflate meanings.
+# Only applied to supplied Russian terms; never infer a translation from English.
+_NOUN_FORMS = {
+    'осел': 'осел осла ослу ослом осле ослы ослов ослам ослами ослах',
+    'котел': 'котел котла котлу котлом котле котлы котлов котлам котлами котлах',
+    'зелье': 'зелье зелья зелью зельем зелий зельям зельями зельях',
+    'лошадь': 'лошадь лошади лошадью лошадей лошадям лошадьми лошадях',
+    'скелет': 'скелет скелета скелету скелетом скелете скелеты скелетов скелетам скелетами скелетах',
+    'зомби': 'зомби',
+    'визер': 'визер визера визеру визером визере визеры визеров визерам визерами визерах',
+}
+
+# Parallel case slots (singular then plural); animate accusative = genitive.
+_AGREEMENT = {
+    'пиглин': 'пиглин пиглина пиглину пиглином пиглине пиглины пиглинов пиглинам пиглинами пиглинах',
+    'страж': 'страж стража стражу стражем страже стражи стражей стражам стражами стражах',
+    'ограда': 'ограда ограды ограде ограду оградой ограды оград оградам оградами оградах',
+}
+_ADJECTIVES = {
+    'ый': 'ый ого ому ым ом ые ых ым ыми ых',
+    'ий': 'ий его ему им ем ие их им ими их',
+    'ая': 'ая ой ой ую ой ые ых ым ыми ых',
+}
 
 
 def _present(expected, actual):
-    # shortcut: conservative stems allow inflections, not irregular forms or synonyms.
-    for word in _words(expected):
+    words = _words(expected)
+    if len(words) == 2 and words[1] in _AGREEMENT:
+        adj, noun = words
+        endings = _ADJECTIVES.get(adj[-2:])
+        if endings and (adj.endswith('ая') == noun.endswith('а')) and not adj.endswith(('кий', 'гий', 'хий')):
+            return any(adj[:-2] + ending in actual and form in actual
+                       for ending, form in zip(endings.split(), _AGREEMENT[noun].split()))
+    for word in words:
+        forms = _NOUN_FORMS.get(word) or _AGREEMENT.get(word)
+        if forms:
+            if not any(form in actual for form in forms.split()):
+                return False
+            continue
+        # Keep the existing heuristic for unknown vocabulary.
         stem = re.sub(r'(ый|ий|ой|ая|ое|[аьяо])$', '', word)[:4]
         if len(stem) >= 3 and not any(w.startswith(stem) for w in actual):
             return False
