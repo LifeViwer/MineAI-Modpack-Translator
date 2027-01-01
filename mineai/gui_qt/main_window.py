@@ -40,6 +40,7 @@ from PyQt6.QtWidgets import (
 )
 
 from mineai import __version__
+from mineai.build_info import build_stamp
 from mineai.cache import load_both_caches
 from mineai.config import settings
 from mineai.constants import LANGUAGES, MC_VERSIONS
@@ -142,6 +143,7 @@ class TranslatorQtWindow(QMainWindow):
         self.refresh_timer.timeout.connect(self._refresh_runtime_dashboard)
         self.refresh_timer.start(400)
 
+        self._append_log(f"MineAI {__version__} · {build_stamp()}")
         if polish_total:
             self._append_log(f"Кэш проверен: исправлено/удалено ошибок: {polish_total}.", "magenta")
 
@@ -197,7 +199,7 @@ class TranslatorQtWindow(QMainWindow):
         titles.setSpacing(0)
         title = QLabel(t("app.title"))
         title.setObjectName("AppTitle")
-        version = QLabel(__version__)
+        version = ElidedLabel(f"{__version__} · {build_stamp()}")
         version.setObjectName("VersionLabel")
         titles.addWidget(title)
         titles.addWidget(version)
