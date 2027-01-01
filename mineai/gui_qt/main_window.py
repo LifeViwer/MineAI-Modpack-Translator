@@ -43,6 +43,7 @@ from mineai import __version__
 from mineai.build_info import build_stamp
 from mineai.cache import load_both_caches
 from mineai.config import settings
+from mineai.engines.model_check import check_model
 from mineai.constants import LANGUAGES, MC_VERSIONS
 from mineai.runtime.job import TranslationJob, TranslationOptions
 from mineai.runtime.state import JobState
@@ -119,7 +120,10 @@ class TranslatorQtWindow(QMainWindow):
         except OSError:
             self._log_file = None
 
+        self._probe_id = 0
+        self._probe_status = 'configured'
         self.signals = RuntimeSignals()
+        self.signals.model_checked.connect(self._model_checked)
         self.signals.log.connect(self._append_log)
         self.signals.status.connect(self._set_status)
         self.signals.row.connect(self._append_analysis_row)
@@ -342,6 +346,9 @@ class TranslatorQtWindow(QMainWindow):
         configure.setFixedWidth(92)
         configure.clicked.connect(self._open_settings)
         ready_layout.addWidget(self.engine_ready_label, 1)
+        self.check_button = QPushButton(t('probe.button'))
+        self.check_button.clicked.connect(self._check_model)
+        ready_layout.addWidget(self.check_button)
         ready_layout.addWidget(configure)
         card.body.addWidget(ready)
 
@@ -725,9 +732,41 @@ class TranslatorQtWindow(QMainWindow):
         self._refresh_engine_state()
         self._refresh_system_readiness()
 
+    def _check_model(self) -> None:
+        self._probe_status = 'checking'
+        self._show_engine_state()
+        self._refresh_system_readiness()
+        probe_id = self._probe_id
+        args = tuple(settings.get('OPENROUTER', key).strip() for key in ('api_url', 'api_key', 'model'))
+        signals = self.signals
+
+        def run():
+            signals.model_checked.emit(probe_id, check_model(*args))
+
+        threading.Thread(target=run, daemon=True).start()
+
+    def _model_checked(self, probe_id: int, status: str) -> None:
+        if probe_id == self._probe_id:
+            self._probe_status = status
+            self._show_engine_state()
+            self._refresh_system_readiness()
+            self._append_log(self.engine_ready_label.fullText())
+
     def _refresh_engine_state(self) -> None:
+        self._probe_id += 1
+        self._probe_status = 'configured'
+        self._show_engine_state()
+
+    def _show_engine_state(self) -> None:
         ready, text = engine_readiness(settings, self.engine_combo.currentText())
-        self.engine_ready_label.setText(("✓ " if ready else "⚠ ") + text)
+        remote = self.engine_combo.currentText() == 'OpenRouter'
+        self.check_button.setVisible(remote)
+        self.check_button.setEnabled(ready and self._probe_status != 'checking')
+        prefix = "✓ " if ready else "⚠ "
+        if remote and ready:
+            prefix = t('probe.' + self._probe_status) + ' · '
+            ready = self._probe_status in ('configured', 'checking', 'connected')
+        self.engine_ready_label.setText(prefix + text)
         self.engine_ready_label.setObjectName("ReadyText" if ready else "WarningText")
         self.engine_ready_label.style().unpolish(self.engine_ready_label)
         self.engine_ready_label.style().polish(self.engine_ready_label)
@@ -744,7 +783,10 @@ class TranslatorQtWindow(QMainWindow):
         if not ready:
             self.system_pill.set_ready(False, status_text)
             return
-        self.system_pill.set_ready(True, t("ready.all"))
+        if self.engine_combo.currentText() == 'OpenRouter':
+            self.system_pill.set_ready(self._probe_status == 'connected', t('probe.' + self._probe_status))
+        else:
+            self.system_pill.set_ready(True, t("ready.all"))
 
     def _refresh_footer(self, *_args) -> None:
         workers = settings.getint("GENERAL", "google_workers", 5)
