@@ -10,6 +10,13 @@ from mineai.translation_quality import semantic_review, term_conflict
 
 
 class TermInflections(unittest.TestCase):
+    def test_compound_slots(self):
+        terms = {'skeleton horse': 'Лошадь-скелет'}
+        for form in ('лошади-скелета', 'лошадей-скелетов'):
+            self.assertFalse(term_conflict(terms, 'Skeleton Horse Egg', 'Яйцо ' + form), form)
+        for form in ('лошади-скелетов', 'лошадью-скелета', 'лошадей-скелетами'):
+            self.assertTrue(term_conflict(terms, 'Skeleton Horse Egg', 'Яйцо ' + form), form)
+
     def test_inflected_components(self):
         for source, terms, good, bad in [
             ('Donkey Egg', {'donkey': 'Осёл'}, 'Яйцо осла', 'Яйцо ослабления'),

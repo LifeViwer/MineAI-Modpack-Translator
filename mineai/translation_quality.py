@@ -39,10 +39,11 @@ _NOUN_FORMS = {
     'осел': 'осел осла ослу ослом осле ослы ослов ослам ослами ослах',
     'котел': 'котел котла котлу котлом котле котлы котлов котлам котлами котлах',
     'зелье': 'зелье зелья зелью зельем зелий зельям зельями зельях',
-    'лошадь': 'лошадь лошади лошадью лошадей лошадям лошадьми лошадях',
-    'скелет': 'скелет скелета скелету скелетом скелете скелеты скелетов скелетам скелетами скелетах',
+    # Parallel singular/plural slots for compounds, including animate accusative.
+    'лошадь': 'лошадь лошади лошади лошадь лошадью лошади лошади лошадей лошадям лошадей лошадьми лошадях',
+    'скелет': 'скелет скелета скелету скелета скелетом скелете скелеты скелетов скелетам скелетов скелетами скелетах',
     'зомби': 'зомби',
-    'визер': 'визер визера визеру визером визере визеры визеров визерам визерами визерах',
+    'визер': 'визер визера визеру визера визером визере визеры визеров визерам визеров визерами визерах',
 }
 
 # Parallel case slots (singular then plural); animate accusative = genitive.
@@ -60,6 +61,12 @@ _ADJECTIVES = {
 
 def _present(expected, actual):
     words = _words(expected)
+    if words in (['лошадь', 'скелет'], ['визер', 'скелет']):
+        first, second = (_NOUN_FORMS[word].split() for word in words)
+        # Визер can remain invariant as a prefix; зомби is invariant throughout.
+        if words[0] == 'визер' and 'визер' in actual:
+            return any(form in actual for form in second)
+        return any(a in actual and b in actual for a, b in zip(first, second))
     if len(words) == 2 and words[1] in _AGREEMENT:
         adj, noun = words
         endings = _ADJECTIVES.get(adj[-2:])
