@@ -24,6 +24,27 @@ class Backend183(unittest.TestCase):
         self.assertNotIn('слушать', build_locale_output(work, {'key:help': bad}))
         self.assertIn('/omegamute listen all', build_locale_output(work, {'key:help': good}))
 
+    def test_command_delimiters(self):
+        for left, right in [('', ''), ('"', '"'), ('«', '»'), ('“', '”')]:
+            with self.subTest(left=left):
+                source = f'Try {left}/omegamute listen all{right}.'
+                work = plan_locale_work('assets/test/lang/en_us.json', json.dumps({'help': source}),
+                                        'ru_ru', None, 'force')
+                good = f'Введите {left}[#0#] listen all{right}.'
+                self.assertTrue(validate_locale_candidate(work, 'key:help', good)[0])
+                self.assertIn('/omegamute listen all', build_locale_output(work, {'key:help': good}))
+                for bad in (good.replace('listen all', 'слушать всё'), good.replace('all', 'allies')):
+                    self.assertFalse(validate_locale_candidate(work, 'key:help', bad)[0])
+                    self.assertEqual(json.loads(build_locale_output(work, {'key:help': bad}))['help'], source)
+
+    def test_other_command_arguments(self):
+        for command in ('/other listen all', '/omegamute listen allies', '/omegamute shows help'):
+            work = plan_locale_work('assets/test/lang/en_us.json', json.dumps({'help': 'Try ' + command}),
+                                    'ru_ru', None, 'force')
+            good = 'Введите [#0#] для справки'
+            self.assertTrue(validate_locale_candidate(work, 'key:help', good)[0], command)
+            self.assertIn('для справки', build_locale_output(work, {'key:help': good}))
+
     def test_compat(self):
         text = '(Trinkets only, currently not compatible with Curios or Accessories)'
         self.assertEqual(list(mask_protected_fragments(text)[1].values()), ['Trinkets', 'Curios', 'Accessories'])

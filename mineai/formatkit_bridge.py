@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, replace
 from typing import Callable, Mapping
 
@@ -149,8 +150,9 @@ def _command_error(unit, candidate):
     # The locale adapter protects the command root, not its literal arguments.
     for fragment in unit.protected:
         if fragment.value == '/omegamute':
-            literal = f"'{fragment.placeholder} listen all'"
-            if literal in unit.text and literal not in candidate:
+            literal = f"{fragment.placeholder} listen all"
+            command = re.compile(re.escape(literal) + r"(?![\w-])")
+            if command.search(unit.text) and not command.search(candidate):
                 return f"FormatKit: preserve command {literal}"
     return None
 
