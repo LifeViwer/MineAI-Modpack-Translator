@@ -9,13 +9,13 @@ A desktop app for translating English resources in **Minecraft Java Edition** in
 - **GUI (P2.3):** Russian LLM hints now distinguish Minecraft and mod-specific terms. Glossary mismatches produce warnings, not automatic corrections.
 - **Experimental tools, not GUI controls:** P2.0 exposes transport, SQLite memory and XLIFF through the FormatKit Python API. Use the source CLI to compare English locale keys (P2.1) or approve translations (P2.2). Set `MINEAI_APPROVED_TM` before launch to reuse eligible exact matches before the machine cache.
 
-For Russian hints, point `MINEAI_MC_LANG_DIR` at a folder containing matching Minecraft `en_us.json` and `ru_ru.json` before starting the EXE. `MINEAI_MC_LANG_VERSION` is a user label, not a verified version. Check the log: no automatic downloads or bundled official pair. User terms take priority. Warnings are suggestions, not proof of meaning.
+Use the resource selector to choose a local installation or a matching en_us.json and target locale folder. Priority: MINEAI_MC_LANG_DIR, manual folder, selected game folder, default installation. Check the detected version (latest installed may differ from your pack) and term count. User terms take priority. No bundled game files or downloads. Bypass the translation cache in the GUI for a clean test. Review warnings manually.
 
 OpenAI-compatible requests in OpenRouter mode use 10 s connect / 300 s read timeouts. Stop does not interrupt an active socket read. Cache hits and preserved strings count toward progress; fallback is not another completed row. The analyzer counts resources before queue filtering.
 
 ## Run the Windows build
 
-Use 64-bit Windows 10/11 with write access to the instance. Sign in to GitHub, open a successful **Tests** run for the desired commit and download **MineAI-Translator-BETAv18-Windows** under **Artifacts**. Extract the ZIP to a writable folder and run `MineAI_Translator.exe`. No Python installation is needed. Artifacts expire after 14 days; build from source if unavailable. This is a test build, not a signed release.
+Use 64-bit Windows 10/11 with write access to the instance. Sign in to GitHub, open a successful **Tests** run for the desired commit and download **MineAI-Translator-BETAv18.1-Windows** under **Artifacts**. Extract the ZIP to a writable folder and run `MineAI_Translator.exe`. No Python installation is needed. Artifacts expire after 14 days; build from source if unavailable. This is a test build, not a signed release.
 
 ## First translation
 
