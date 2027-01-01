@@ -6,6 +6,8 @@
 
 ### Highlights
 
+- Download or refresh verified Mojang terms by game version and language without installing Minecraft. Reuse them offline; manual folders still take priority. Fixture-tested only; no PR. [ff69df5](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/ff69df59f82347d2c67b5c10072cb2674674a496) · [mineai/minecraft_resources.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/ff69df59f82347d2c67b5c10072cb2674674a496/mineai/minecraft_resources.py)
+
 - Discover local Minecraft language files or select a folder. User terms take priority. No bundled game assets. [#34](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/34) · [3e67363](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/3e67363f574517745c18eda37439a880dfc53800) · [mineai/local_terms.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/3e67363f574517745c18eda37439a880dfc53800/mineai/local_terms.py)
 
 ### Changes

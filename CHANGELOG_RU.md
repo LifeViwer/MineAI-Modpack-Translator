@@ -6,6 +6,8 @@
 
 ### Главное
 
+- Загружайте и обновляйте проверенную терминологию Mojang по версии и языку без установки Minecraft. Кеш доступен без сети; выбранная вручную папка приоритетнее. Проверено на тестовых данных; без PR. [ff69df5](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/ff69df59f82347d2c67b5c10072cb2674674a496) · [mineai/minecraft_resources.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/ff69df59f82347d2c67b5c10072cb2674674a496/mineai/minecraft_resources.py)
+
 - Приложение ищет языковые файлы Minecraft локально. Папку можно выбрать вручную. Пользовательский словарь приоритетнее; ресурсы игры не входят в EXE. [#34](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/34) · [3e67363](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/3e67363f574517745c18eda37439a880dfc53800) · [mineai/local_terms.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/3e67363f574517745c18eda37439a880dfc53800/mineai/local_terms.py)
 
 ### Изменения
