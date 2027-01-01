@@ -43,6 +43,7 @@ from mineai import __version__
 from mineai.build_info import build_stamp
 from mineai.cache import load_both_caches
 from mineai.config import settings
+from mineai.local_terms import local_terms
 from mineai.engines.model_check import check_model
 from mineai.constants import LANGUAGES, MC_VERSIONS
 from mineai.runtime.job import TranslationJob, TranslationOptions
@@ -429,6 +430,24 @@ class TranslatorQtWindow(QMainWindow):
             self.mode_buttons[value] = button
             mode_row.addWidget(button, 1)
         card.body.addLayout(mode_row)
+        self.bypass_cache = QCheckBox(t('resources.bypass'))
+        self.bypass_cache.setChecked(settings.getboolean('GENERAL', 'bypass_cache'))
+        card.body.addWidget(self.bypass_cache)
+        resources = QHBoxLayout()
+        self.resources_button = QPushButton(t('resources.folder'))
+        self.resources_button.clicked.connect(self._select_resources)
+        self.resources_auto = QPushButton(t('resources.auto'))
+        self.resources_auto.clicked.connect(lambda: self._set_resources(''))
+        resources.addWidget(self.resources_button, 1)
+        resources.addWidget(self.resources_auto)
+        card.body.addLayout(resources)
+        self.resources_status = QLabel()
+        self.resources_status.setTextFormat(Qt.TextFormat.PlainText)
+        self.resources_status.setWordWrap(True)
+        self.resources_status.setMinimumWidth(0)
+        card.body.addWidget(self.resources_status)
+        self.version_combo.currentTextChanged.connect(self._refresh_resources)
+        self.language_combo.currentTextChanged.connect(self._refresh_resources)
 
         output_label = QLabel(t("field.output"))
         output_label.setObjectName("FieldLabel")
@@ -707,7 +726,25 @@ class TranslatorQtWindow(QMainWindow):
         if path:
             self._set_minecraft_directory(path)
 
+    def _select_resources(self) -> None:
+        path = QFileDialog.getExistingDirectory(self, t('resources.folder'), settings.get('GENERAL', 'mc_lang_dir'))
+        if path:
+            self._set_resources(path)
+
+    def _set_resources(self, path: str) -> None:
+        settings.set('GENERAL', 'mc_lang_dir', path)
+        self._refresh_resources()
+
+    def _refresh_resources(self) -> None:
+        locale = LANGUAGES[self.language_combo.currentText()]['file']
+        source = local_terms(version=self.version_combo.currentText(), locale=locale)
+        summary = t('resources.count', count=source.count) if source.loaded else t('resources.missing')
+        location = source.source or t('resources.auto')
+        self.resources_status.setText(f'{summary} · en_us/{locale} · {source.version}\n{location}')
+        self.resources_status.setToolTip(source.status)
+
     def _refresh_folder_state(self) -> None:
+        self._refresh_resources()
         raw = settings.get("GENERAL", "mc_dir").strip()
         if not raw:
             self.folder_state.setText(t("folder.not_selected"))
@@ -871,6 +908,8 @@ class TranslatorQtWindow(QMainWindow):
 
     def _translation_options(self) -> TranslationOptions:
         engine, provider = ENGINE_OPTIONS[self.engine_combo.currentText()]
+        settings.set_many('GENERAL', {'mc_lang_version': self.version_combo.currentText(),
+                                      'bypass_cache': self.bypass_cache.isChecked()})
         return TranslationOptions(
             mc_dir=settings.get("GENERAL", "mc_dir"),
             language_label=self.language_combo.currentText(),
@@ -1018,6 +1057,9 @@ class TranslatorQtWindow(QMainWindow):
             self.migration_button,
             self.interface_language,
             self.folder_button,
+            self.resources_button,
+            self.resources_auto,
+            self.bypass_cache,
             self.version_combo,
             self.language_combo,
             self.engine_combo,
@@ -1268,6 +1310,7 @@ class TranslatorQtWindow(QMainWindow):
             "fallback": self.ai_fallback.isChecked(),
             "scope": (self.scope_mods.isChecked(), self.scope_books.isChecked(), self.scope_quests.isChecked()),
             "mode": self._mode_value(),
+            "bypass_cache": self.bypass_cache.isChecked(),
             "resourcepack": self.output_rp.isChecked(),
             "pack_name": self.pack_name.text(),
         }
@@ -1282,6 +1325,7 @@ class TranslatorQtWindow(QMainWindow):
             old.deleteLater()
         self._build_ui()
         self.folder_edit.setText(settings.get("GENERAL", "mc_dir"))
+        self.bypass_cache.setChecked(bool(state["bypass_cache"]))
         self.version_combo.setCurrentText(str(state["version"]))
         self.language_combo.setCurrentText(str(state["target_language"]))
         engine_spec = tuple(state["engine_spec"])
