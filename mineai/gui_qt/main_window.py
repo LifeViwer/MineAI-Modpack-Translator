@@ -8,6 +8,7 @@ single source of truth for translation behavior.
 from __future__ import annotations
 
 from pathlib import Path
+import re
 import sys
 import threading
 import time
@@ -44,6 +45,7 @@ from mineai.build_info import build_stamp
 from mineai.cache import load_both_caches
 from mineai.config import settings
 from mineai.local_terms import local_terms
+from mineai.text_processing import TERMINOLOGY_FIXES
 from mineai.engines.model_check import check_model
 from mineai.constants import LANGUAGES, MC_VERSIONS
 from mineai.runtime.job import TranslationJob, TranslationOptions
@@ -123,7 +125,10 @@ class TranslatorQtWindow(QMainWindow):
 
         self._probe_id = 0
         self._probe_status = 'configured'
+        self._terms_pending = None
+        self._terms_result = None
         self.signals = RuntimeSignals()
+        self.signals.terms_finished.connect(self._terms_finished)
         self.signals.model_checked.connect(self._model_checked)
         self.signals.log.connect(self._append_log)
         self.signals.status.connect(self._set_status)
@@ -347,7 +352,7 @@ class TranslatorQtWindow(QMainWindow):
         configure.setFixedWidth(92)
         configure.clicked.connect(self._open_settings)
         ready_layout.addWidget(self.engine_ready_label, 1)
-        self.check_button = QPushButton(t('probe.button'))
+        self.check_button = QPushButton(rt('probe.button'))
         self.check_button.clicked.connect(self._check_model)
         ready_layout.addWidget(self.check_button)
         ready_layout.addWidget(configure)
@@ -441,6 +446,12 @@ class TranslatorQtWindow(QMainWindow):
         resources.addWidget(self.resources_button, 1)
         resources.addWidget(self.resources_auto)
         card.body.addLayout(resources)
+        self.download_button = QPushButton(t('resources.download'))
+        self.refresh_button = QPushButton(t('resources.refresh'))
+        self.download_button.clicked.connect(self._download_terms)
+        self.refresh_button.clicked.connect(lambda: self._download_terms(True))
+        card.body.addWidget(self.download_button)
+        card.body.addWidget(self.refresh_button)
         self.resources_status = QLabel()
         self.resources_status.setTextFormat(Qt.TextFormat.PlainText)
         self.resources_status.setWordWrap(True)
@@ -710,8 +721,8 @@ class TranslatorQtWindow(QMainWindow):
 
     def _restore_state_from_config(self) -> None:
         self.folder_edit.setText(settings.get("GENERAL", "mc_dir"))
-        if "1.20.1" in MC_VERSIONS:
-            self.version_combo.setCurrentText("1.20.1")
+        version = settings.get('GENERAL', 'mc_lang_version')
+        self.version_combo.setCurrentText(version if version in MC_VERSIONS else '1.20.1')
         self.language_combo.setCurrentText("Русский")
         provider = settings.get("AI", "ai_provider") or "local"
         if provider == "openrouter":
@@ -735,12 +746,62 @@ class TranslatorQtWindow(QMainWindow):
         settings.set('GENERAL', 'mc_lang_dir', path)
         self._refresh_resources()
 
+    def _terms_selection(self):
+        return (self.version_combo.currentText(), LANGUAGES[self.language_combo.currentText()]['file'],
+                settings.get('GENERAL', 'mc_lang_dir'), settings.get('GENERAL', 'mc_dir'))
+
+    def _download_terms(self, refresh=False) -> None:
+        if self._terms_pending is not None:
+            return
+        selection = self._terms_pending = self._terms_selection()
+        version, locale = selection[:2]
+        settings.set('GENERAL', 'mc_lang_version', version)
+        self._terms_result = None
+        self._refresh_resources()
+        signals = self.signals
+
+        def run():
+            try:
+                from mineai.minecraft_resources import download_terms
+                path = download_terms(version, locale, refresh=refresh)
+            except Exception as exc:
+                signals.terms_finished.emit(selection, '', str(exc) or type(exc).__name__)
+            else:
+                signals.terms_finished.emit(selection, str(path), '')
+
+        threading.Thread(target=run, daemon=True).start()
+
+    def _terms_finished(self, selection, path, error) -> None:
+        if self._terms_pending is None:
+            return
+        self._terms_pending = None
+        if selection == self._terms_selection():
+            self._terms_result = (selection, path, error)
+        self._refresh_resources()
+
     def _refresh_resources(self) -> None:
-        locale = LANGUAGES[self.language_combo.currentText()]['file']
-        source = local_terms(version=self.version_combo.currentText(), locale=locale)
-        summary = t('resources.count', count=source.count) if source.loaded else t('resources.missing')
-        location = source.source or t('resources.auto')
-        self.resources_status.setText(f'{summary} · en_us/{locale} · {source.version}\n{location}')
+        selection = self._terms_selection()
+        version, locale = selection[:2]
+        source = local_terms(version=version, locale=locale)
+        fixes = sum(bool(re.search('[А-Яа-яЁё]', k) and not re.search('[a-zA-Z]', k)
+                         and re.search('[А-Яа-яЁё]', v)) for k, v in TERMINOLOGY_FIXES.items()
+                    if isinstance(k, str) and isinstance(v, str))
+        lines = [f'en_us/{locale} · {source.version}',
+                 t('resources.source', path=source.source or t('resources.auto')),
+                 t('resources.counts', count=source.count, user=len(source.overrides), fixes=fixes)]
+        if not source.loaded:
+            lines.append(t('resources.missing'))
+        if self._terms_pending == selection:
+            lines.append(t('resources.loading'))
+        if self._terms_result:
+            previous, path, error = self._terms_result
+            if previous == selection:
+                lines.append(t('resources.error', error=error) if error else t('resources.cached', path=path))
+            else:
+                self._terms_result = None
+        for button in (self.download_button, self.refresh_button):
+            button.setEnabled(self._terms_pending is None and self.resources_button.isEnabled())
+        self.resources_status.setText('\n'.join(lines))
         self.resources_status.setToolTip(source.status)
 
     def _refresh_folder_state(self) -> None:
@@ -800,8 +861,10 @@ class TranslatorQtWindow(QMainWindow):
         self.check_button.setVisible(remote)
         self.check_button.setEnabled(ready and self._probe_status != 'checking')
         prefix = "✓ " if ready else "⚠ "
+        if remote and not ready:
+            prefix = rt('probe.unconfigured') + ' · '
         if remote and ready:
-            prefix = t('probe.' + self._probe_status) + ' · '
+            prefix = rt('probe.' + self._probe_status) + ' · '
             ready = self._probe_status in ('configured', 'checking', 'connected')
         self.engine_ready_label.setText(prefix + text)
         self.engine_ready_label.setObjectName("ReadyText" if ready else "WarningText")
@@ -821,7 +884,7 @@ class TranslatorQtWindow(QMainWindow):
             self.system_pill.set_ready(False, status_text)
             return
         if self.engine_combo.currentText() == 'OpenRouter':
-            self.system_pill.set_ready(self._probe_status == 'connected', t('probe.' + self._probe_status))
+            self.system_pill.set_ready(self._probe_status == 'connected', rt('probe.' + self._probe_status))
         else:
             self.system_pill.set_ready(True, t("ready.all"))
 
@@ -1051,6 +1114,8 @@ class TranslatorQtWindow(QMainWindow):
         self._set_status(t("status.stopping"), None)
 
     def _lock_ui(self, locked: bool) -> None:
+        for button in (self.download_button, self.refresh_button):
+            button.setEnabled(not locked and self._terms_pending is None)
         for widget in (
             self.settings_button,
             self.prompts_button,
@@ -1401,6 +1466,8 @@ class TranslatorQtWindow(QMainWindow):
 
     def closeEvent(self, event) -> None:
         if self._allow_close or not (self._worker and self._worker.is_alive()):
+            self._terms_pending = None
+            self._probe_id += 1
             self._close_log_sink()
             event.accept()
             return

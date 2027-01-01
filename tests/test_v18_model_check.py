@@ -62,14 +62,14 @@ class ModelCheckUiTests(unittest.TestCase):
             window = ui.TranslatorQtWindow()
             self.addCleanup(window.close)
             window.engine_combo.setCurrentText('OpenRouter')
-            self.assertIn(ui.t('probe.configured'), window.engine_ready_label.fullText())
+            self.assertIn(ui.rt('probe.configured'), window.engine_ready_label.fullText())
             check.assert_not_called()
             with patch.object(ui.threading, 'Thread', side_effect=lambda target, daemon: Mock(start=target)):
                 window.check_button.click()
             app.processEvents()
             check.assert_called_once()
-            self.assertIn(ui.t('probe.connected'), window.engine_ready_label.fullText())
+            self.assertIn(ui.rt('probe.connected'), window.engine_ready_label.fullText())
             old = window._probe_id
             window._after_settings_saved()
             window._model_checked(old, 'connected')
-            self.assertIn(ui.t('probe.configured'), window.engine_ready_label.fullText())
+            self.assertIn(ui.rt('probe.configured'), window.engine_ready_label.fullText())

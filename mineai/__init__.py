@@ -1,7 +1,7 @@
 """MineAI Modpack Translator — modular localization tool for Minecraft."""
 
-VERSION = (10, 0, 0, 181)
-__version__ = ".".join(map(str, VERSION[:3])) + " - BETAv18.1"
+VERSION = (10, 0, 0, 182)
+__version__ = ".".join(map(str, VERSION[:3])) + " - BETAv18.2"
 
 from mineai.pilot_v2_bootstrap import install_pilot_v2
 
