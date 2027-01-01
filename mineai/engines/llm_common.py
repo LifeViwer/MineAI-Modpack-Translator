@@ -536,7 +536,12 @@ class BatchLlmEngine(TranslationEngine):
             )
             if target_lang["api"] == "ru":
                 from mineai.engines.glossary import hints
-                prompt = hints(payload, self.context if self.prompt_type == "mods" else "") + prompt
+                prompt = hints(payload, self.context if self.prompt_type == "mods" else "", getattr(self, "term_source", None)) + prompt
+            reasons = getattr(self, "review_reasons", {})
+            corrections = {k: reasons[k] for k in payload if k in reasons}
+            if corrections:
+                context = json.dumps(self.context, ensure_ascii=False)
+                prompt = f"Context: {context}\nИсправь ошибки предыдущего перевода: " + json.dumps(corrections, ensure_ascii=False) + "\n" + prompt
             callbacks.on_status(f"⏳ {self.label}: пакет {len(normal_keys)}...")
             try:
                 content = self._call_api(prompt, self.max_tokens)

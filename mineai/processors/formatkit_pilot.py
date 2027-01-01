@@ -131,7 +131,7 @@ class FormatKitJarProcessor(LegacyJarProcessor):
 
         translated: dict[str, str] = {}
         pending = dict(work.pending)
-        if pending and self.memory is not None:
+        if pending and self.memory is not None and getattr(self.service, 'bypass_cache', False) is not True:
             try:
                 translated = self.memory.recall(
                     item.filename, target_lang['file'], work, self.callbacks.on_log
@@ -139,6 +139,20 @@ class FormatKitJarProcessor(LegacyJarProcessor):
             except approved_memory.ERRORS as exc:
                 self.callbacks.on_log(f'TM disabled: {exc}', 'yellow')
                 self.memory = None
+            if translated and target_lang['api'] == 'ru':
+                from mineai.engines.glossary import glossary
+                from mineai.local_terms import local_terms
+                from mineai.translation_quality import semantic_review
+                version = getattr(self.service, 'mc_version', None)
+                local = local_terms(version=version if isinstance(version, str) else None, locale=target_lang['file'])
+                terms = glossary(mod_name, local)[0]
+                for uid, text in list(translated.items()):
+                    reason = semantic_review(pending[uid], text, terms)
+                    if reason:
+                        del translated[uid]
+                        self.callbacks.on_log(f'TM: {reason}', 'yellow')
+                        if getattr(self.callbacks, 'on_metric', None):
+                            self.callbacks.on_metric('warning', 1)
             for uid in translated:
                 del pending[uid]
             if translated and getattr(self.callbacks, "on_metric", None):

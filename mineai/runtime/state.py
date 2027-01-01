@@ -19,6 +19,25 @@ class JobSnapshot:
     fallback_strings: int = 0
     protected_strings: int = 0
     retry_requests: int = 0
+    rejected_strings: int = 0
+    warning_count: int = 0
+
+    @property
+    def successful_strings(self):
+        return self.ok_strings + self.cached_strings
+
+    @property
+    def error_strings(self):
+        return self.failed_strings - self.rejected_strings
+
+    @property
+    def skipped_strings(self):
+        return max(0, self.translated_strings - self.successful_strings
+                   - self.protected_strings - self.failed_strings)
+
+    @property
+    def found_strings(self):
+        return max(self.total_strings, self.translated_strings)
 
 
 @dataclass
@@ -37,6 +56,8 @@ class JobState:
     fallback_strings: int = 0
     protected_strings: int = 0
     retry_requests: int = 0
+    rejected_strings: int = 0
+    warning_count: int = 0
 
     _lock: threading.RLock = field(default_factory=threading.RLock, repr=False)
     _condition: threading.Condition = field(init=False, repr=False)
@@ -56,7 +77,7 @@ class JobState:
         self.failed_strings = 0
         self.cached_strings = 0
         self.fallback_strings = 0
-        self.protected_strings = self.retry_requests = 0
+        self.protected_strings = self.retry_requests = self.rejected_strings = self.warning_count = 0
 
     def reset_progress(self) -> None:
         with self._lock:
@@ -128,7 +149,7 @@ class JobState:
             self.failed_strings = 0
             self.cached_strings = 0
             self.fallback_strings = 0
-            self.protected_strings = self.retry_requests = 0
+            self.protected_strings = self.retry_requests = self.rejected_strings = self.warning_count = 0
 
     def increment_translated(self, count: int = 1) -> None:
         with self._lock:
@@ -149,6 +170,14 @@ class JobState:
     def mark_fallback(self, count: int = 1) -> None:
         with self._lock:
             self.fallback_strings += count
+
+    def mark_warning(self, count: int = 1) -> None:
+        with self._lock:
+            self.warning_count += count
+
+    def mark_rejected(self, count: int = 1) -> None:
+        with self._lock:
+            self.rejected_strings += count
 
     def mark_retry(self, count: int = 1) -> None:
         with self._lock:
@@ -188,6 +217,8 @@ class JobState:
                 fallback_strings=self.fallback_strings,
                 protected_strings=self.protected_strings,
                 retry_requests=self.retry_requests,
+                rejected_strings=self.rejected_strings,
+                warning_count=self.warning_count,
             )
 
     # ------------------------------------------------------------------

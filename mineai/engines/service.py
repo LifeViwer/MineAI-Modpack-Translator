@@ -19,7 +19,7 @@ from mineai.language_validation import (
 from mineai.engines.glossary import glossary, suspicious_term
 from mineai.local_terms import local_terms
 from mineai.mod_labels import is_mod_label
-from mineai.translation_quality import Consistency, structural_error, warnings
+from mineai.translation_quality import Consistency, semantic_review, structural_error, warnings
 from mineai.text_processing import (
     PLACEHOLDER_PATTERN, TERMINOLOGY_FIXES,
     apply_smart_glue,
@@ -120,6 +120,14 @@ def _validate_candidate(
     return True, None, False
 
 
+def model_label(value):
+    # Model ids may be remote-controlled or contain private local paths.
+    if (isinstance(value, str) and re.fullmatch(r'[\w.-]+(?:/[\w.:-]+)?', value)
+            and len(value) <= 96 and not value.lower().startswith(('sk-', 'bearer'))):
+        return value
+    return 'скрыто'
+
+
 class TranslationService:
     """Prepares strings, uses cache, delegates to a translation engine."""
 
@@ -136,20 +144,23 @@ class TranslationService:
     ) -> None:
         self.engine_name = engine_name
         self.cache = cache
+        self.mc_version = None
+        self.bypass_cache = False
         self.config = config
         self.google_mode = google_mode
         self.ai_mode = ai_mode
         self.ai_batch = ai_batch
         self.ai_provider = ai_provider
         self._quality = Consistency()
+        self._bad_quality = Consistency()
         self._term_status = None
 
-    def _cache_language(self, engine, lang, context, prompt_type, callbacks):
+    def _cache_language(self, engine, lang, context, prompt_type, callbacks, digest_terms):
         code = lang["api"]
-        if self.engine_name == "google":
-            return "google:" + code
-        if self.engine_name == "deepl":
-            return "deepl:" + code
+        if self.engine_name in ("google", "deepl"):
+            scope = (lang, context, prompt_type, digest_terms, self.mc_version, TERMINOLOGY_FIXES)
+            digest = hashlib.sha256(json.dumps(scope, sort_keys=True).encode()).hexdigest()
+            return f"{self.engine_name}:{digest}:{code}"
         if not isinstance(engine, (KoboldEngine, OpenRouterEngine)):
             return code
         from mineai.engines.llm_common import load_prompts
@@ -166,15 +177,16 @@ class TranslationService:
                         self._local_model = models[0]["id"].strip()
                 except (requests.RequestException, ValueError, TypeError, KeyError, IndexError):
                     pass
-                if not self._local_model:
+                if self._local_model:
+                    callbacks.on_log(f"Модель: {model_label(self._local_model)}", "cyan")
+                else:
                     self.cache = TranslationCache(None)
                     callbacks.on_log("Модель не определена однозначно: кеш только в памяти", "yellow")
             model = self._local_model
         scope = (self.engine_name, self.ai_provider, model, self.ai_mode, prompt_type,
-                 lang["name"], context, load_prompts(), TERMINOLOGY_FIXES,
-                 glossary(context if prompt_type == "mods" else "")[1] if code == "ru" else None)
+                 lang, context, load_prompts(), TERMINOLOGY_FIXES, digest_terms, self.mc_version)
         digest = hashlib.sha256(json.dumps(scope, sort_keys=True).encode()).hexdigest()
-        return f"llm2:{digest}:{code}"
+        return f"llm3:{digest}:{code}"
 
     def _build_engine(
         self, context: str = "", prompt_type: str = "mods"
@@ -265,27 +277,39 @@ class TranslationService:
                             format_reason or "нарушена структура формата",
                             False,
                         )
-            return _validate_candidate(item, text, target_lang)
+            ok, reason, identity = _validate_candidate(item, text, target_lang)
+            if ok and not identity and russian:
+                reason = semantic_review(item.original, text, terms)
+                if reason:
+                    conflict = self._bad_quality.observe((cache_lang, context, prompt_type), item.original, text)
+                    if conflict:
+                        callbacks.on_log(f'⚠️ {conflict}', 'yellow')
+                        metric('warning')
+                    return False, reason, False
+            return ok, reason, identity
 
         engine = self._build_engine(context, prompt_type)
-        cache_lang = self._cache_language(engine, target_lang, context, prompt_type, callbacks)
-
-        terms = glossary(context if prompt_type == "mods" else "")[0] if target_lang["api"] == "ru" else {}
-
-        if target_lang["api"] == "ru":
-            local = local_terms()
-            if self._term_status != local.status:
-                callbacks.on_log(local.status, 'cyan' if local.loaded else 'yellow')
-                self._term_status = local.status
+        russian = target_lang["api"] == "ru"
+        local = local_terms(version=self.mc_version, locale=target_lang.get('file', 'ru_ru'))
+        terms, digest = glossary(context if prompt_type == "mods" else "", local) if russian else ({}, local.digest)
+        cache_lang = self._cache_language(engine, target_lang, context, prompt_type, callbacks, digest)
+        if self._term_status != local.status:
+            callbacks.on_log(local.status, 'cyan' if local.loaded else 'yellow')
+            self._term_status = local.status
+        if isinstance(engine, (KoboldEngine, OpenRouterEngine)):
+            engine.term_source = local
+        rejected = {}
 
         def check_term(source, translated, origin):
             expected = suspicious_term(terms, source, translated) if terms else None
             if expected:
+                metric("warning")
                 callbacks.on_log(f"⚠️ Проверьте термин: {source[:120]} → {translated[:120]} (ориентир: {expected})", "yellow")
-            scope = (cache_lang, context, target_lang.get('file'), prompt_type, origin)
+            scope = (cache_lang, context, target_lang.get('file'), prompt_type)
             conflict = self._quality.observe(scope, source, translated)
             for reason in (*warnings(source, translated), conflict):
                 if reason:
+                    metric('warning')
                     callbacks.on_log(f'⚠️ {reason}: {source[:120]} → {translated[:120]}', 'yellow')
 
         def commit(owner_key: str, text: object, source_label: str) -> bool:
@@ -298,6 +322,7 @@ class TranslationService:
                 validation_keys=output_keys,
             )
             if not ok:
+                rejected[owner_key] = reason
                 failure_reasons[owner_key] = f"{source_label}: {reason}"
                 preview = repr(text)[:120] if text is not None else "None"
                 callbacks.on_log(
@@ -311,10 +336,11 @@ class TranslationService:
             check_term(item.original, text, source_label)
             accepted.add(owner_key)
             if identity:
-                self.cache.set_identity(cache_lang, item.original)
+                if not self.bypass_cache:
+                    self.cache.set_identity(cache_lang, item.original)
                 metric("protected", len(output_keys))
             else:
-                if "Google" not in source_label:
+                if not self.bypass_cache and "Google" not in source_label:
                     self.cache.set(cache_lang, item.original, text)
                 metric("ok", len(output_keys))
                 if "Google" in source_label:
@@ -353,7 +379,7 @@ class TranslationService:
             masked, mapping = mask_protected_fragments(text)
             item = EngineItem(key=key, original=text, masked=masked, mapping=mapping)
 
-            hit, is_imported = self.cache.get(cache_lang, text)
+            hit, is_imported = (None, False) if self.bypass_cache else self.cache.get(cache_lang, text)
             if hit is not None:
                 valid, reason, _id = validate_candidate(key, item, hit)
                 if valid:
@@ -370,9 +396,9 @@ class TranslationService:
                     f"⚠️ Запись кэша отброшена для {text[:70]!r}: {reason}",
                     "yellow",
                 )
-                self.cache.discard(
-                    cache_lang, text, include_imported=is_imported
-                )
+                metric("warning")
+                if not is_imported:
+                    self.cache.discard(cache_lang, text)
 
             if not masked:
                 result[key] = text
@@ -444,6 +470,18 @@ class TranslationService:
                 )
             batch_result = engine.translate_batch(batch, target_lang, callbacks)
             apply_engine_result(batch, batch_result, "основной движок")
+            retry = {k: item for k, item in batch.items() if k in rejected and k not in accepted}
+            if retry and isinstance(engine, (KoboldEngine, OpenRouterEngine)) and engine.retries and callbacks.should_run():
+                metric("retry")
+                engine.review_reasons = {k: rejected[k] for k in retry}
+                previous_retries = engine.retries
+                engine.retries = 0
+                try:
+                    corrected = engine.translate_batch(retry, target_lang, callbacks)
+                    apply_engine_result(retry, corrected, "повторная проверка")
+                finally:
+                    engine.review_reasons = {}
+                    engine.retries = previous_retries
 
         failed_pending = {k: v for k, v in pending.items() if k not in accepted}
         try:
@@ -467,10 +505,10 @@ class TranslationService:
                     f"   ✅ Google: {got}/{len(failed_pending)}", "green"
                 )
             if got < len(failed_pending):
-                rejected = len(failed_pending) - got
-                suffix = "строка" if rejected == 1 else "строк"
+                not_accepted = len(failed_pending) - got
+                suffix = "строка" if not_accepted == 1 else "строк"
                 callbacks.on_log(
-                    f"   ⚠️ Google: не принято {rejected} {suffix}", "yellow"
+                    f"   ⚠️ Google: не принято {not_accepted} {suffix}", "yellow"
                 )
 
         if is_ai and use_fallback and callbacks.should_run():
@@ -508,7 +546,10 @@ class TranslationService:
                 "yellow",
             )
             bump(len(output_keys))
+            if owner_key in rejected:
+                metric("rejected", len(output_keys))
             metric("failed", len(output_keys))
 
-        self.cache.save_if_threshold()
+        if not self.bypass_cache:
+            self.cache.save_if_threshold()
         return result

@@ -109,8 +109,9 @@ def matches(terms, source):
             i += 1
 
 
-def selected_hints(payload, terms):
-    user = local_terms().overrides
+def selected_hints(payload, terms, user=None):
+    if user is None:
+        user = local_terms().overrides
     selected = {}
     for value in payload.values():
         for term, expected in matches(terms, value):

@@ -27,7 +27,7 @@ class TerminalStopStatusTests(unittest.TestCase):
     @staticmethod
     def _job(*, progress: float):
         config = mock.Mock()
-        config.getboolean.return_value = True
+        config.getboolean.side_effect = lambda section, key: key != 'bypass_cache'
         state = mock.Mock()
         state.should_run.return_value = False
         state.line_progress.return_value = progress

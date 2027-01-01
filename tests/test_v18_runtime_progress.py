@@ -40,6 +40,9 @@ class AccountingTests(unittest.TestCase):
             service.translate_dict(source, {'name': 'Russian', 'api': 'ru', 'regex': '[А-Яа-яЁё]'}, job._callbacks())
             self.assertEqual(set(build.return_value.translate_batch.call_args.args[0]), {'0', 'error', 'fallback'})
         snap = state.snapshot()
+        self.assertEqual((snap.found_strings, snap.translated_strings), (21016, 343))
+        self.assertEqual((snap.successful_strings, snap.protected_strings, snap.rejected_strings,
+                          snap.error_strings, snap.skipped_strings), (339, 3, 0, 1, 0))
         stats = stats_from_snapshot(snap)
         self.assertEqual((stats.processed, stats.successful, stats.failed), (343, 333, 1))
         self.assertEqual((snap.cached_strings, snap.protected_strings, snap.fallback_strings), (6, 3, 1))
@@ -47,6 +50,7 @@ class AccountingTests(unittest.TestCase):
         translator.set_language('en')
         self.assertEqual(outcome_breakdown(snap), 'Cache / TM: 6 · Preserved: 3 · Fallback successes: 1')
         state.increment_translated(2)
+        self.assertEqual(state.snapshot().skipped_strings, 2)
         self.assertIn('Unclassified: 2', outcome_breakdown(state.snapshot()))
         translator.set_language('ru')
         self.assertIn('Без категории: 2', outcome_breakdown(state.snapshot()))

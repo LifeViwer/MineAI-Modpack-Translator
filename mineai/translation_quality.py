@@ -157,6 +157,9 @@ def semantic_review(source, translated, terms=None):
             return f'проверьте название {name[1]}'
         if expected and not known:
             found = _concepts(actual, _NAME_PARTS) | (set(actual) & _NAME_PARTS.keys())
+            # Conventional Russian localization of Bunny Hoppers as bunny boots.
+            if expected == {'bunny', 'hoppers'} and found == {'bunny', 'boots'}:
+                continue
             if found != expected:
                 return f'проверьте состав названия {name[1]}'
     egg = re.search(r'\b(?:spawn )?eggs?\b', label)

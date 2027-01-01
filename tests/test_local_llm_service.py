@@ -59,7 +59,7 @@ class LocalServiceTests(unittest.TestCase):
         engine.return_value = {'sentence': strings['sentence']}
         self.assertEqual(self.translate(strings), strings)
         self.assertEqual(list(engine.call_args.args[0]), ['sentence'])
-        self.assertEqual(self.counts, {'protected': 9, 'failed': 1})
+        self.assertEqual(self.counts, {'protected': 9, 'failed': 1, 'rejected': 1, 'retry': 1})
 
     @patch.object(KoboldEngine, 'translate_batch')
     def test_cache_scopes_and_pack_roundtrip(self, engine):
@@ -197,7 +197,7 @@ class LocalServiceTests(unittest.TestCase):
         self.assertNotIn('Проверьте термин', str(self.callbacks.on_log.call_args_list))
 
     @patch.object(KoboldEngine, '_request')
-    def test_term_warning_is_advisory_including_cache(self, fake):
+    def test_term_conflicts_are_rejected_including_repeat(self, fake):
         strings = {'a': 'Diamond', 'b': 'DIAMOND', 'c': 'Iron Ingot', 'd': 'Pig Egg',
                    'e': 'Place a diamond here', 'f': 'Cave Spider', 'g': 'PIG EGG'}
         expected = {'a': 'Алмазом', 'b': 'Бриллиант', 'c': 'Железными слитками',
@@ -205,14 +205,13 @@ class LocalServiceTests(unittest.TestCase):
         fake.return_value = json.dumps(expected)
         for _ in range(2):
             self.callbacks.on_log = Mock()
-            self.assertEqual(self.translate(strings), expected)
-            warnings = [msg for (msg, color), _ in self.callbacks.on_log.call_args_list
-                        if color == 'yellow' and 'Проверьте термин' in msg]
-            self.assertEqual(len(warnings), 3, warnings)
-            self.assertIn('Бриллиант', str(warnings))
-            self.assertIn('Яйцо коровы', str(warnings))
-            self.assertIn('Яйцо свинья', str(warnings))
-        fake.assert_called_once()
+            safe = dict(expected, b=strings['b'], d=strings['d'])
+            self.assertEqual(self.translate(strings), safe)
+            logs = str(self.callbacks.on_log.call_args_list)
+            self.assertIn('Бриллиант', logs)
+            self.assertIn('Яйцо коровы', logs)
+            self.assertIn('Яйцо свинья', logs)
+        self.assertGreater(fake.call_count, 1)
 
     @patch.object(KoboldEngine, '_request')
     def test_scoped_terms_user_priority_and_no_rewriting(self, fake):
@@ -223,10 +222,12 @@ class LocalServiceTests(unittest.TestCase):
         with patch.dict(TERMINOLOGY_FIXES, {'Pig': 'Свинка'}):
             for context in ('Create', 'Other'):
                 self.callbacks.on_log = Mock()
-                self.assertEqual(self.translate(strings, context), expected)
-                prompt = fake.call_args.args[0]
+                start = fake.call_count
+                safe = dict(expected, a='Shaft') if context == 'Create' else expected
+                self.assertEqual(self.translate(strings, context), safe)
+                prompt = fake.call_args_list[start].args[0]
                 self.assertEqual('shaft → Вал' in prompt, context == 'Create')
-                self.assertEqual('Проверьте термин' in str(self.callbacks.on_log.call_args_list), context == 'Create')
+                self.assertEqual('Отклонён' in str(self.callbacks.on_log.call_args_list), context == 'Create')
                 self.assertIn('pig → Свинка', prompt)
                 self.assertNotIn('Яйцо свиньи', prompt)
             with patch.dict(TERMINOLOGY_FIXES, {'Shaft': 'Шахта'}):
