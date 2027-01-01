@@ -15,7 +15,7 @@ OpenAI-compatible requests in OpenRouter mode use 10 s connect / 300 s read time
 
 ## Run the Windows build
 
-Use 64-bit Windows 10/11 with write access to the instance. Sign in to GitHub, open a successful **Tests** run for the desired commit and download **MineAI-Translator-BETAv18.1-Windows** under **Artifacts**. Extract the ZIP to a writable folder and run `MineAI_Translator.exe`. No Python installation is needed. Artifacts expire after 14 days; build from source if unavailable. This is a test build, not a signed release.
+Use 64-bit Windows 10/11 with write access to the instance. Sign in to GitHub, open a successful **Tests** run for the desired commit and download **MineAI-Translator-BETAv18.3-Windows** under **Artifacts**. Extract the ZIP to a writable folder and run `MineAI_Translator.exe`. No Python installation is needed. Artifacts expire after 14 days; build from source if unavailable. This is a test build, not a signed release.
 
 ## First translation
 
