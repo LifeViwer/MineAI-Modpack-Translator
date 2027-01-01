@@ -37,7 +37,7 @@ def check_model(api_url: str, api_key: str, model: str) -> str:
         if not isinstance(models, list):
             return 'failed'
         if any(isinstance(item, dict) and item.get('id') == model for item in models):
-            return 'connected'
+            return 'connected' if url.hostname == 'openrouter.ai' else 'listed'
         return 'missing'
     except PermissionError:
         return 'denied'

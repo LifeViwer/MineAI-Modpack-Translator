@@ -34,7 +34,7 @@ class ModelCheckTests(unittest.TestCase):
         url = 'http://localhost:9000/v1/chat/completions'
         get.side_effect = [response([{'id': 'other'}]), response([{'id': 'my-model'}]),
                            response(None), response([], 302), requests.Timeout('sensitive')]
-        for expected in ('missing', 'connected', 'failed', 'failed', 'failed'):
+        for expected in ('missing', 'listed', 'failed', 'failed', 'failed'):
             self.assertEqual(check_model(url, 'fake', 'my-model'), expected)
             self.assertEqual(get.call_args.args[0], 'http://localhost:9000/v1/models')
         get.reset_mock()
