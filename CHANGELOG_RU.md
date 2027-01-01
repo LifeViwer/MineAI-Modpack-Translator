@@ -16,6 +16,7 @@
 
 ### Исправления
 
+- При переносе путей к кэшу и идентификаторов моделей на боковой панели виджет возвращает исходный текст без добавленных невидимых символов. Прямой коммит, без PR. [a9322ad7a5a4c50a01c8e39de9b687f028744960](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/a9322ad7a5a4c50a01c8e39de9b687f028744960) · [widgets.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/a9322ad7a5a4c50a01c8e39de9b687f028744960/mineai/gui_qt/widgets.py)
 - Названия модов защищены в настройках совместимости, распознаются контексты с названием загрузчика. [#35](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/35) · [d8f95c1](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/d8f95c110c588cdd202511ea99cd215b0ddf073e) · [mineai/mod_labels.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/d8f95c110c588cdd202511ea99cd215b0ddf073e/mineai/mod_labels.py)
 
 - Исправлена проверка составных названий мобов и вероятности выпадения яиц. Дополнительные стрелки из подсказок отклоняются и при чтении кеша. [#35](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/35) · [d8f95c1](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/d8f95c110c588cdd202511ea99cd215b0ddf073e) · [mineai/translation_quality.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/d8f95c110c588cdd202511ea99cd215b0ddf073e/mineai/translation_quality.py)
