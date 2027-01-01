@@ -43,6 +43,24 @@ def _write_jar(path):
 
 
 class JarInplaceSafetyTests(unittest.TestCase):
+    def test_book_reread_after_skipped_target_entry(self):
+        book = "data/example/patchouli_books/guide/en_us/entries/start.json"
+        source = json.dumps({"name": "Getting started"})
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "example.jar")
+            with zipfile.ZipFile(path, "w") as archive:
+                archive.writestr("assets/example/lang/ru_ru.json", "{}")
+                archive.writestr(book, source)
+
+            JarProcessor(_Service(), JobState(is_running=True), _callbacks([])).process(
+                path, target_lang=TARGET_LANG, mode="force", output_mode="inplace",
+                translate_mods=True, translate_books=True, pack_writer=None,
+            )
+            with zipfile.ZipFile(path) as archive:
+                self.assertEqual(archive.read(book), source.encode())
+                target = json.loads(archive.read(book.replace("en_us", "ru_ru")))
+                self.assertEqual(target["name"], "Привет")
+
     def test_valid_temp_archive_atomically_replaces_original(self):
         state = JobState(is_running=True)
         logs = []
