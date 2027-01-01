@@ -8,7 +8,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from mineai.config import settings
-from mineai.minecraft_resources import default_root, installed_version, read_english, read_json, resolve, stamp
+from mineai.minecraft_resources import cached_terms, default_root, installed_version, read_english, read_json, resolve, stamp
 from mineai.text_processing import TERMINOLOGY_FIXES
 
 
@@ -35,16 +35,20 @@ def _valid(source, target, locale='ru_ru'):
 def local_terms(folder=None, version=None, locale='ru_ru'):
     if not re.fullmatch('[a-z]{2,3}_[a-z]{2,4}', locale):
         raise ValueError('Invalid Minecraft locale')
+    version = (os.getenv('MINEAI_MC_LANG_VERSION', '').strip() or version
+               or settings.get('GENERAL', 'mc_lang_version'))
     if folder is None:
         folder = os.getenv('MINEAI_MC_LANG_DIR', '').strip() or settings.get('GENERAL', 'mc_lang_dir')
+        if not folder:
+            cached = cached_terms(version, locale)
+            if cached:
+                folder = str(cached)
         if not folder:
             game = settings.get('GENERAL', 'mc_dir')
             if game and ((Path(game) / 'versions').is_dir() or (Path(game) / 'en_us.json').is_file()):
                 folder = game
             elif (default_root() / 'versions').is_dir():
                 folder = str(default_root())
-    version = (os.getenv('MINEAI_MC_LANG_VERSION', '').strip() or version
-               or settings.get('GENERAL', 'mc_lang_version'))
     if folder and not version:
         version = installed_version(Path(folder))
     if not re.fullmatch(r'[0-9A-Za-z_+-][0-9A-Za-z._+-]{0,79}', version):
@@ -56,7 +60,7 @@ def local_terms(folder=None, version=None, locale='ru_ru'):
     replacements = sum(bool(re.search('[А-Яа-яЁё]', k) and re.search('[А-Яа-яЁё]', v)
                             and not re.search('[A-Za-z]', k))
                        for k, v in TERMINOLOGY_FIXES.items() if isinstance(k, str) and isinstance(v, str))
-    return _load(str(folder), version, locale, en, target, detail, stamps, user, replacements)
+    return _load(str(folder or ""), version, locale, en, target, detail, stamps, user, replacements)
 
 
 @lru_cache(maxsize=4)
