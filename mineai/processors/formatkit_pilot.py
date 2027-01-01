@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 from mineai import approved_memory
+from mineai.engines.service import protected_fragment_error
+from mineai.mod_labels import is_mod_label
+from mineai.text_processing import mask_protected_fragments
 from mineai.formatkit_bridge import (
     FORMATKIT_SOURCE_SHA,
     build_locale_output,
@@ -139,6 +142,13 @@ class FormatKitJarProcessor(LegacyJarProcessor):
             except approved_memory.ERRORS as exc:
                 self.callbacks.on_log(f'TM disabled: {exc}', 'yellow')
                 self.memory = None
+            # TM bypasses TranslationService; route stale names back through its normal path.
+            for uid, text in list(translated.items()):
+                original = pending[uid]
+                if (is_mod_label(uid, original, mod_name)
+                        or protected_fragment_error(mask_protected_fragments(original)[1], text)):
+                    del translated[uid]
+                    self.callbacks.on_log(f'TM: повторная проверка защищённой строки {uid}', 'yellow')
             if translated and target_lang['api'] == 'ru':
                 from mineai.engines.glossary import glossary
                 from mineai.local_terms import local_terms

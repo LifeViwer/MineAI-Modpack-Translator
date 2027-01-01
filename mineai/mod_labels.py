@@ -3,6 +3,8 @@ import json
 import re
 import zipfile
 import zlib
+
+from mineai.mod_names import get_mod_name
 from itertools import islice
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -61,6 +63,7 @@ def archive_labels(archive):
 
 
 def is_mod_label(key, text, context):
+    key = key.removeprefix("key:")  # FormatKit locale unit ID
     value = text.strip()
     name = value.casefold()
     if not value or not value[0].isupper():
@@ -70,8 +73,11 @@ def is_mod_label(key, text, context):
             return True
         if not context and key.casefold() in {'', 'name', 'title', 'dependency.name'}:
             return True
+    context = get_mod_name(context)
     if name not in _LABELS.get() and name != context.casefold():
         return False
+    if re.fullmatch(r'config\.\w+\.plugin_\w+\.\w+', key, re.I):
+        return True
     if name == context.casefold() and '.' not in key and key.casefold() not in {'description', 'tooltip', 'text'}:
         return True
     return bool(re.fullmatch(r'(?:name|modname|mod[._-]name|(?:mod|dependency|itemgroup|creativetab)\..+|.+\.modname)', key, re.I))
@@ -79,7 +85,7 @@ def is_mod_label(key, text, context):
 
 def protect_references(text, replace):
     # Dependency cues provide independent evidence even for loose language files.
-    if not re.search(r'\b(?:requires?|needs?|depends|compatible|integration|install|open|mod)\b', text, re.I):
+    if not re.search(r'\b(?:requires?|needs?|depends|compat(?:ible|ibility)?|integration|install|open|mod)\b', text, re.I):
         return text
     names = _COMMON | _LABELS.get()
     pattern = r'(?<!\w)(?:' + '|'.join(map(re.escape, sorted(names, key=len, reverse=True))) + r')(?!\w)'
@@ -89,7 +95,8 @@ def protect_references(text, replace):
         nonlocal last
         prefix = text[max(0, match.start() - 64):match.start()]
         following = last is not None and re.fullmatch(r'\s*(?:,(?:\s*(?:and|or))?|and|or|&)\s*', text[last:match.start()], re.I)
-        if match[0][0].isupper() and (_REFERENCE.search(prefix) or following):
+        setting = re.match(r'\s+(?:compat(?:ibility)?|integration)\b', text[match.end():], re.I)
+        if match[0][0].isupper() and (_REFERENCE.search(prefix) or following or setting):
             last = match.end()
             return replace(match)
         return match[0]

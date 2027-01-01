@@ -53,11 +53,14 @@ def local_terms(folder=None, version=None, locale='ru_ru'):
     stamps = tuple(stamp(path) for path in (en, target) if path)
     user = tuple((k.casefold(), v) for k, v in TERMINOLOGY_FIXES.items()
                  if locale == 'ru_ru' and _valid(k, v))
-    return _load(str(folder), version, locale, en, target, detail, stamps, user)
+    replacements = sum(bool(re.search('[А-Яа-яЁё]', k) and re.search('[А-Яа-яЁё]', v)
+                            and not re.search('[A-Za-z]', k))
+                       for k, v in TERMINOLOGY_FIXES.items() if isinstance(k, str) and isinstance(v, str))
+    return _load(str(folder), version, locale, en, target, detail, stamps, user, replacements)
 
 
 @lru_cache(maxsize=4)
-def _load(folder, version, locale, client, target, detail, stamps, user):
+def _load(folder, version, locale, client, target, detail, stamps, user, replacements):
     terms = {}
     reason = 'MINEAI_MC_LANG_DIR не задан'
     if folder:
@@ -80,7 +83,7 @@ def _load(folder, version, locale, client, target, detail, stamps, user):
             reason = f'{name}: файл недоступен или некорректен'
     source = f'{folder} {detail}'.strip()
     status = (f'Minecraft en_us/{locale}: {source if source.isprintable() else repr(source)}, версия: {version}; '
-              f'{reason}; словарь пользователя: {len(user)}; без загрузки из сети')
+              f'{reason}; словарь пользователя EN→RU: {len(user)}; постобработка RU→RU: {replacements}; без загрузки из сети')
     count = len(terms)
     loaded = bool(terms)
     # A user noun also supersedes compounds supplied by the game using that noun.
@@ -94,6 +97,9 @@ def _load(folder, version, locale, client, target, detail, stamps, user):
 
 def matches(terms, source):
     """Longest non-overlapping labels, also inside compounds and sentences."""
+    if '-' in source:
+        source = re.sub(r"[a-z]+(?:-[a-z]+)+", lambda m: m[0] if m[0].casefold() in terms
+                        else m[0].replace('-', ' '), source, flags=re.I)
     words = re.findall(r"[a-z]+(?:['-][a-z]+)*", source.casefold())
     i = 0
     while i < len(words):
