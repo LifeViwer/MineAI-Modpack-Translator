@@ -13,8 +13,8 @@ except ImportError:  # Python 3.10: skip Forge metadata rather than guessing TOM
     tomllib = None
 
 _LABELS = ContextVar('mod_labels', default=frozenset())
-_COMMON = {'curios', 'trinkets', 'accessories', 'artifacts', 'balm'}
-_REFERENCE = re.compile(r'\b(?:requires?|needs?|depends on|compatible with|integration with|install|mod)\s*:?\s*$', re.I)
+_COMMON = {'curios', 'trinkets', 'accessories', 'artifacts', 'balm', 'fasttransferlib', 'quarryplus', 'reborncore'}
+_REFERENCE = re.compile(r'\b(?:requires?|needs?|depends on|compatible with|integration with|install|open|mod)\s*:?\s*$', re.I)
 
 
 def _names(archive):
@@ -63,9 +63,14 @@ def archive_labels(archive):
 def is_mod_label(key, text, context):
     value = text.strip()
     name = value.casefold()
-    if name not in _LABELS.get() and name != context.casefold():
-        return False
     if not value or not value[0].isupper():
+        return False
+    if name in _COMMON:
+        if re.fullmatch(r'mod(?:[._-]name)?|mod\.[^.]+\.name|.+\.modname', key, re.I):
+            return True
+        if not context and key.casefold() in {'', 'name', 'title', 'dependency.name'}:
+            return True
+    if name not in _LABELS.get() and name != context.casefold():
         return False
     if name == context.casefold() and '.' not in key and key.casefold() not in {'description', 'tooltip', 'text'}:
         return True
@@ -74,7 +79,7 @@ def is_mod_label(key, text, context):
 
 def protect_references(text, replace):
     # Dependency cues provide independent evidence even for loose language files.
-    if not re.search(r'\b(?:requires?|needs?|depends|compatible|integration|install|mod)\b', text, re.I):
+    if not re.search(r'\b(?:requires?|needs?|depends|compatible|integration|install|open|mod)\b', text, re.I):
         return text
     names = _COMMON | _LABELS.get()
     pattern = r'(?<!\w)(?:' + '|'.join(map(re.escape, sorted(names, key=len, reverse=True))) + r')(?!\w)'
@@ -83,7 +88,7 @@ def protect_references(text, replace):
     def protect(match):
         nonlocal last
         prefix = text[max(0, match.start() - 64):match.start()]
-        following = last is not None and re.fullmatch(r'\s*(?:,|and|or)\s*', text[last:match.start()], re.I)
+        following = last is not None and re.fullmatch(r'\s*(?:,(?:\s*(?:and|or))?|and|or|&)\s*', text[last:match.start()], re.I)
         if match[0][0].isupper() and (_REFERENCE.search(prefix) or following):
             last = match.end()
             return replace(match)

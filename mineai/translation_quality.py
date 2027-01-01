@@ -108,3 +108,89 @@ class Consistency:
                 if previous and term != label and not _present(previous, _words(output)):
                     return f'ранее {term} → {previous}'
         return None
+
+
+# Review evidence only, never injected into prompts or applied as corrections.
+# Each concept can have alternative stems, including multiword forms.
+_ENTITIES = {
+    'blaze': ('ифрит', 'всполох', 'блейз'), 'bogged': ('болотник', 'заболочен', 'болотн скелет'),
+    'husk': ('кадавр', 'пустынн зомби'), 'magma cube': ('лавов куб', 'магм куб', 'лавов слиз', 'магм слиз'),
+    'skeleton': ('скелет',), 'zombie': ('зомби',), 'creeper': ('крипер',),
+    'spider': ('паук',), 'warden': ('хранител', 'надзирател'), 'stray': ('зимогор',),
+    'shulker': ('шалкер',), 'pig': ('свин',), 'cow': ('коров',), 'horse': ('лошад',),
+}
+_MATERIALS = {
+    'iron': ('желез',), 'gold': ('золот',), 'diamond': ('алмаз',),
+    'netherite': ('незерит',),
+    'stone': ('камен',), 'wood': ('дерев',), 'copper': ('медн', 'медь'),
+}
+_ITEMS = {
+    'crossbow': ('арбалет',), 'sword': ('меч',), 'axe': ('топор',), 'pickaxe': ('кирк',),
+    'bow': ('лук',), 'helmet': ('шлем',), 'ingot': ('слит',), 'shovel': ('лопат',),
+    'chestplate': ('нагрудник',), 'boots': ('ботин', 'сапог'), 'shield': ('щит',),
+}
+_NAME_PARTS = {
+    'bunny': ('кролич', 'кролик', 'заяч', 'зайч'), 'kitty': ('кошач', 'кошк', 'котен', 'котят', 'котик'),
+    'hoppers': ('прыгун', 'прыжк', 'прыгал', 'прыгающ'), 'slippers': ('тапоч', 'тапк', 'туфл'),
+    'boots': _ITEMS['boots'], 'ring': ('кольц',), 'charm': ('амулет', 'талисман'),
+}
+
+
+def _concepts(words, vocabulary):
+    return {term for term, variants in vocabulary.items()
+            if any(all(any(word.startswith(stem) for word in words) for stem in variant.split())
+                   for variant in variants)}
+
+
+def semantic_review(source, translated, terms=None):
+    """Return a Russian review reason or None; call on unmasked EN→RU pairs only."""
+    actual = _words(translated)
+    label = ' '.join(_words(source))
+    terms = terms or {}
+    if label in terms and _words(terms[label]) == actual:
+        return None
+    for name in _NAME.finditer(source):
+        parts = set(_words(name[1]))
+        expected = parts & _NAME_PARTS.keys()
+        known = terms.get(name[1].casefold())
+        if known and not _present(known, actual):
+            return f'проверьте название {name[1]}'
+        if expected and not known:
+            found = _concepts(actual, _NAME_PARTS) | (set(actual) & _NAME_PARTS.keys())
+            if found != expected:
+                return f'проверьте состав названия {name[1]}'
+    egg = re.search(r'\b(?:spawn )?eggs?\b', label)
+    if egg:
+        prefix = label[:egg.start()].strip()
+        if prefix:
+            if not any(w.startswith(('яйц', 'яиц')) for w in actual):
+                return 'возможно, пропущено яйцо'
+            entity = next((e for e in _ENTITIES if (' ' + prefix).endswith(' ' + e)), None)
+            if not entity and prefix in terms and not _present(terms[prefix], actual):
+                return f'проверьте существо: {prefix}'
+            if entity:
+                found = _concepts(actual, _ENTITIES)
+                # Descriptive synonyms include a base mob (пустынный зомби).
+                if entity == 'husk' and any(w.startswith('пустынн') for w in actual):
+                    found.discard('zombie')
+                if entity == 'bogged' and any(w.startswith('болотн') for w in actual):
+                    found.discard('skeleton')
+                if entity in terms and _present(terms[entity], actual):
+                    found.add(entity)
+                if found != {entity}:
+                    return f'проверьте существо: {entity}'
+                return None
+    words = label.split()
+    if len(words) >= 2:
+        material = {'golden': 'gold', 'wooden': 'wood'}.get(words[0], words[0])
+        item = words[1].removesuffix('s') if words[1] not in _ITEMS else words[1]
+        if material in _MATERIALS and item in _ITEMS:
+            materials = _concepts(actual, _MATERIALS)
+            if material in terms and _present(terms[material], actual):
+                materials.add(material)
+            if materials != {material}:
+                return f'проверьте материал: {material}'
+            if _concepts(actual, _ITEMS) != {item}:
+                return f'проверьте предмет: {item}'
+            return None
+    return term_conflict(terms, source, translated) if terms else None
