@@ -18,6 +18,13 @@ from mineai.translation_quality import semantic_review
 
 
 class Core182(unittest.TestCase):
+    def test_glossary_annotation_is_not_a_translation(self):
+        from mineai.translation_quality import structural_error
+        self.assertTrue(structural_error('Blaze Egg', 'Яйцо Blaze → Всполох'))
+        self.assertTrue(structural_error('Horse Egg', 'Яйцо лошади → Horse Egg'))
+        self.assertFalse(structural_error('A → B', 'А → Б'))
+        self.assertFalse(structural_error('Blaze Egg', 'Яйцо всполоха'))
+
     def test_context(self):
         self.assertTrue(is_mod_label("key:config.jade.plugin_balm.jade", "Balm", "Balm-Neoforge"))
         for loader in ('NeoForge', 'Forge', 'Fabric', 'Quilt'):

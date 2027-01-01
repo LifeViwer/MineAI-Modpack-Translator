@@ -11,6 +11,8 @@ _NAME = re.compile(r'\b(?:the|a|an) ((?:[A-Z][a-z]+ ){1,4}[A-Z][a-z]+)\b')
 
 
 def structural_error(source, translated):
+    if translated.count('→') > source.count('→'):
+        return 'не копируйте словарную пару со стрелкой; верните только перевод'
     if Counter(PLACEHOLDER_PATTERN.findall(source)) != Counter(PLACEHOLDER_PATTERN.findall(translated)):
         return 'изменены маркеры [#N#]'
     before = FORMAT_PATTERN.findall(source)
