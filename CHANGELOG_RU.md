@@ -2,6 +2,28 @@
 
 [English](CHANGELOG.md) · [Шаблон релиза](docs/release-notes-template.md)
 
+## Unreleased — 10.0.0 - BETAv18.1
+
+### Главное
+
+- Приложение ищет языковые файлы Minecraft локально. Папку можно выбрать вручную. Пользовательский словарь приоритетнее; ресурсы игры не входят в EXE. [#34](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/34) · [3e67363](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/3e67363f574517745c18eda37439a880dfc53800) · [mineai/local_terms.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/3e67363f574517745c18eda37439a880dfc53800/mineai/local_terms.py)
+
+### Изменения
+
+- В интерфейсе можно отключить кеш. Неучтённые строки отделены от пропусков. Число найденных строк — оценка. [#34](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/34) · [3e67363](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/3e67363f574517745c18eda37439a880dfc53800) · [mineai/runtime/state.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/3e67363f574517745c18eda37439a880dfc53800/mineai/runtime/state.py)
+
+### Исправления
+
+- Кеш проверяется повторно с учётом модели. При повторе отклонённых строк сохраняются инструкции и подсказки, в том числе для сложной разметки. [#34](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/34) · [3e67363](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/3e67363f574517745c18eda37439a880dfc53800) · [mineai/engines/service.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/3e67363f574517745c18eda37439a880dfc53800/mineai/engines/service.py)
+
+### Проверки и ограничения
+
+- 360 офлайн-тестов, 200 контрольных строк с имитацией ответов. Проверки имён и смысла эвристические. Не меняйте модель во время работы: временную смену между проверками можно пропустить. Генерация и игра не проверены. [#34](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/34) · [3e67363](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/3e67363f574517745c18eda37439a880dfc53800) · [docs/QA181_RU.md](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/3e67363f574517745c18eda37439a880dfc53800/docs/QA181_RU.md)
+
+### Полный список изменений
+
+[Кандидат: BETAv18 → BETAv18.1](https://github.com/LifeViwer/MineAI-Modpack-Translator/compare/32916471338d43a95d72bd48c25246e155300451...3e67363f574517745c18eda37439a880dfc53800)
+
 ## Unreleased — 10.0.0 - BETAv18
 
 ### Highlights

@@ -1,4 +1,4 @@
-"""Local Minecraft language pairs. No launcher lookup or downloads."""
+"""Local Minecraft language pairs. Offline only."""
 import hashlib
 import json
 import os
@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
+from mineai.config import settings
+from mineai.minecraft_resources import default_root, installed_version, read_english, read_json, resolve, stamp
 from mineai.text_processing import TERMINOLOGY_FIXES
 
 
@@ -17,67 +19,77 @@ class TermSource:
     digest: str
     loaded: bool
     overrides: frozenset[str]
+    count: int = 0
+    source: str = ""
+    version: str = ""
 
 
-def _valid(source, target):
+def _valid(source, target, locale='ru_ru'):
     return (isinstance(source, str) and isinstance(target, str)
             and re.fullmatch(r"[a-z][a-z '-]{1,48}", source.casefold())
-            and re.fullmatch(r"[А-Яа-яЁё -]{1,80}", target) and target.strip())
+            and target.strip() and len(target) <= 80
+            and (re.fullmatch(r"[А-Яа-яЁё -]+", target) if locale == 'ru_ru'
+                 else all(c.isalpha() or c in " '-’" for c in target)))
 
 
-def local_terms():
-    folder = os.getenv('MINEAI_MC_LANG_DIR', '').strip()
-    version = os.getenv('MINEAI_MC_LANG_VERSION', '').strip()
-    if not re.fullmatch(r'[0-9A-Za-z._+-]{1,40}', version):
+def local_terms(folder=None, version=None, locale='ru_ru'):
+    if not re.fullmatch('[a-z]{2,3}_[a-z]{2,4}', locale):
+        raise ValueError('Invalid Minecraft locale')
+    if folder is None:
+        folder = os.getenv('MINEAI_MC_LANG_DIR', '').strip() or settings.get('GENERAL', 'mc_lang_dir')
+        if not folder:
+            game = settings.get('GENERAL', 'mc_dir')
+            if game and ((Path(game) / 'versions').is_dir() or (Path(game) / 'en_us.json').is_file()):
+                folder = game
+            elif (default_root() / 'versions').is_dir():
+                folder = str(default_root())
+    version = (os.getenv('MINEAI_MC_LANG_VERSION', '').strip() or version
+               or settings.get('GENERAL', 'mc_lang_version'))
+    if folder and not version:
+        version = installed_version(Path(folder))
+    if not re.fullmatch(r'[0-9A-Za-z_+-][0-9A-Za-z._+-]{0,79}', version):
         version = 'не указана'
-    stamps = []
-    if folder:
-        for name in ('en_us.json', 'ru_ru.json'):
-            try:
-                stat = (Path(folder) / name).stat()
-                stamps.append((stat.st_mtime_ns, stat.st_size))
-            except OSError:
-                stamps.append(None)
-    user = tuple((k.casefold(), v) for k, v in TERMINOLOGY_FIXES.items() if _valid(k, v))
-    return _load(folder, version, tuple(stamps), user)
+    en, target, detail = resolve(Path(folder), version, locale) if folder else (None, None, '')
+    stamps = tuple(stamp(path) for path in (en, target) if path)
+    user = tuple((k.casefold(), v) for k, v in TERMINOLOGY_FIXES.items()
+                 if locale == 'ru_ru' and _valid(k, v))
+    return _load(str(folder), version, locale, en, target, detail, stamps, user)
 
 
-@lru_cache(maxsize=2)
-def _load(folder, version, stamps, user):
+@lru_cache(maxsize=4)
+def _load(folder, version, locale, client, target, detail, stamps, user):
     terms = {}
     reason = 'MINEAI_MC_LANG_DIR не задан'
     if folder:
         try:
-            files = []
-            for name in ('en_us.json', 'ru_ru.json'):
-                path = Path(folder) / name
-                if not path.is_file() or path.stat().st_size > 16 * 1024 * 1024:
-                    raise ValueError
-                data = json.loads(path.read_text(encoding='utf-8-sig'))
-                if not isinstance(data, dict):
-                    raise ValueError
-                files.append(data)
-            en, ru = files
+            name = client.name
+            en = read_english(client)
+            name = f'{locale}.json'
+            if target is None:
+                raise ValueError
+            translations = read_json(target)
             for key, word in en.items():
                 if (key.startswith(('entity.minecraft.', 'item.minecraft.', 'block.minecraft.'))
-                        and _valid(word, ru.get(key))):
+                        and _valid(word, translations.get(key), locale)):
                     label = word.casefold()
-                    if terms.setdefault(label, ru[key]) != ru[key]:
+                    if terms.setdefault(label, translations[key]) != translations[key]:
                         terms[label] = None  # Ambiguous English labels are not evidence.
             terms = {k: v for k, v in terms.items() if v}
             reason = f'{len(terms)} пар' if terms else 'нет подходящих пар'
         except (OSError, ValueError, RecursionError):
             reason = f'{name}: файл недоступен или некорректен'
-    status = (f'Minecraft en_us/ru_ru: {folder if folder.isprintable() else repr(folder)}, версия (заявлена): {version}; '
+    source = f'{folder} {detail}'.strip()
+    status = (f'Minecraft en_us/{locale}: {source if source.isprintable() else repr(source)}, версия: {version}; '
               f'{reason}; словарь пользователя: {len(user)}; без загрузки из сети')
+    count = len(terms)
     loaded = bool(terms)
     # A user noun also supersedes compounds supplied by the game using that noun.
     if user:
         overrides = dict(user)
         terms = {k: v for k, v in terms.items() if not any(matches(overrides, k))}
     terms.update(user)
-    digest = hashlib.sha256(json.dumps((version, terms, sorted(user)), sort_keys=True).encode()).hexdigest()
-    return TermSource(terms, status, digest, loaded, frozenset(k for k, _ in user))
+    digest = hashlib.sha256(json.dumps((locale, version, terms, sorted(user)), sort_keys=True).encode()).hexdigest()
+    return TermSource(terms, status, digest, loaded, frozenset(k for k, _ in user), count, source, version)
 
 
 def matches(terms, source):
@@ -97,8 +109,9 @@ def matches(terms, source):
             i += 1
 
 
-def selected_hints(payload, terms):
-    user = local_terms().overrides
+def selected_hints(payload, terms, user=None):
+    if user is None:
+        user = local_terms().overrides
     selected = {}
     for value in payload.values():
         for term, expected in matches(terms, value):

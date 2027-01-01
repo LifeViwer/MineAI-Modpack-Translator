@@ -21,6 +21,7 @@ class TranslationCache:
 
     def __init__(self, filepath: str | None) -> None:
         self.filepath = filepath
+        self._write_blocked = False
         self._data: dict[str, str] = {}
         self._imported_data: dict[str, str] = {}
         self._lock = threading.RLock()
@@ -49,7 +50,7 @@ class TranslationCache:
                             loaded = json.load(f)
                         if self._is_valid_payload(loaded):
                             self._imported_data.update(loaded)
-                    except (json.JSONDecodeError, OSError):
+                    except (json.JSONDecodeError, UnicodeError, OSError):
                         pass
 
     # ------------------------------------------------------------------
@@ -68,11 +69,12 @@ class TranslationCache:
                     return 0
                 self._data = loaded
                 self._last_saved_count = len(self._data)
-            except json.JSONDecodeError:
+            except (json.JSONDecodeError, UnicodeError):
                 self._backup_corrupt_file()
                 self._data = {}
                 return 0
             except OSError:
+                self._write_blocked = True
                 self._data = {}
                 return 0
 
@@ -178,7 +180,7 @@ class TranslationCache:
                 self._last_saved_count = len(self._data)
 
     def _flush_unlocked(self) -> None:
-        if self.filepath is None:
+        if self.filepath is None or self._write_blocked:
             return
         payload = json.dumps(self._data, ensure_ascii=False, indent=2)
         atomic_write_text(self.filepath, payload)
@@ -201,7 +203,7 @@ class TranslationCache:
         try:
             shutil.copy2(self.filepath, backup)
         except OSError:
-            pass
+            self._write_blocked = True
 
 
 def load_both_caches() -> tuple[TranslationCache, TranslationCache, int]:

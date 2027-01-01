@@ -4,12 +4,13 @@ import traceback
 from dataclasses import dataclass
 
 from mineai.approved_memory import configured_memory
+from mineai.build_info import build_stamp
 from mineai.cache import TranslationCache
 from mineai.config import ConfigManager
 from mineai.constants import LANGUAGES
 from mineai.engines.base import EngineCallbacks
 from mineai.engines.openrouter import endpoint_label
-from mineai.engines.service import TranslationService
+from mineai.engines.service import TranslationService, model_label
 from mineai.output.pack_writer import PackWriter
 from mineai.processors.formatkit_books_pilot import FormatKitModpackAnalyzer as ModpackAnalyzer
 from mineai.processors.discovery import discover_jar_files, discover_loose_lang_files, discover_snbt_files, discover_bq_files
@@ -96,8 +97,14 @@ class TranslationJob:
             self.state.mark_cached(count)
         elif name == "fallback":
             self.state.mark_fallback(count)
+        elif name == "warning":
+            self.state.mark_warning(count)
+        elif name == "rejected":
+            self.state.mark_rejected(count)
         elif name == "retry":
             self.state.mark_retry(count)
+        elif name == "skipped":
+            self.state.mark_skipped(count)
         elif name == "protected":
             self.state.mark_protected(count)
 
@@ -147,7 +154,15 @@ class TranslationJob:
 
     def run_translation(self, options: TranslationOptions) -> None:
         lang = LANGUAGES[options.language_label]
+        self.on_log(f"Сборка: {build_stamp()} | Язык: {lang['file']}", "cyan")
         cache = self.cache_ai if options.engine == "ai" else self.cache_std
+        try:
+            bypass = self.config.getboolean("GENERAL", "bypass_cache") is True
+        except (KeyError, ValueError, AttributeError):
+            bypass = False
+        if bypass:
+            cache = TranslationCache(None)
+            self.on_log("Постоянный кеш отключён", "cyan")
 
         if options.engine == "deepl" and not self.config.get("API", "deepl_key").strip():
             self.on_log("❌ Введите ключ DeepL в настройках!", "red")
@@ -200,7 +215,7 @@ class TranslationJob:
         elif options.engine == "ai" and options.ai_provider == "openrouter":
             model = self.config.get("OPENROUTER", "model")
             provider = endpoint_label(self.config.get("OPENROUTER", "api_url"))
-            self.on_log(f"🌐 {provider}: {model}", "cyan")
+            self.on_log(f"🌐 {provider}: {model_label(model)}", "cyan")
 
         pack_writer: PackWriter | None = None
         failed = False
@@ -247,6 +262,8 @@ class TranslationJob:
                 ai_batch=options.ai_batch,
                 ai_provider=options.ai_provider,
             )
+            service.mc_version = options.mc_version
+            service.bypass_cache = bypass
             callbacks = self._callbacks()
             jar_proc = JarProcessor(service, self.state, callbacks)
             if options.translate_mods and jars:
@@ -369,9 +386,12 @@ class TranslationJob:
             stats = self.state.snapshot()
             failed_strings = stats.failed_strings
             self.on_log(
+                f"Найдено: {stats.found_strings} | Обработано: {stats.translated_strings} | "
+                f"Успешно: {stats.successful_strings} | Отклонено: {stats.rejected_strings} | "
+                f"Пропущено: {stats.skipped_strings} | Без категории: {stats.unclassified_strings} | Предупреждения: {stats.warning_count} | "
                 f"Переведено движком: {stats.ok_strings - stats.fallback_strings} | "
                 f"Google fallback: {stats.fallback_strings} | Кеш: {stats.cached_strings} | "
-                f"Сохранено: {stats.protected_strings} | Ошибки: {failed_strings} | "
+                f"Сохранено: {stats.protected_strings} | Ошибки: {stats.error_strings} | "
                 f"Повторные запросы: {stats.retry_requests}", "cyan",
             )
             if failed_files or failed_strings:

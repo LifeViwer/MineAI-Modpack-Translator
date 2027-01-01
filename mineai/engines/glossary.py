@@ -7,8 +7,8 @@ from mineai.local_terms import local_terms, selected_hints
 from mineai.translation_quality import term_conflict as suspicious_term
 
 
-def glossary(context=''):
-    source = local_terms()
+def glossary(context='', source=None):
+    source = source or local_terms()
     return _load(source.digest, context.casefold() == 'create', source)
 
 
@@ -31,8 +31,9 @@ def _load(digest, is_create, source):
 
 
 
-def hints(payload, context=''):
-    selected = selected_hints(payload, glossary(context)[0])
+def hints(payload, context='', source=None):
+    source = source or local_terms()
+    selected = selected_hints(payload, glossary(context, source)[0], source.overrides)
     if not selected:
         return ''
     return ('Термины: склоняй по контексту (X Egg → Яйцо + родительный падеж). '

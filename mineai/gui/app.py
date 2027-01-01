@@ -15,6 +15,7 @@ import customtkinter as ctk
 from mineai import __version__
 from mineai.cache import load_both_caches
 from mineai.config import settings
+from mineai.local_terms import local_terms
 from mineai.constants import LANGUAGES, MC_VERSIONS
 from mineai.gui.migration import MigrationWindow
 from mineai.gui.settings import SettingsWindow
@@ -233,6 +234,19 @@ class TranslatorApp(ctk.CTk):
 
         mode, body = card(sidebar, "Режим обработки")
         mode.pack(fill="x", padx=12, pady=6)
+        self.bypass_cache = ctk.BooleanVar(value=settings.getboolean('GENERAL', 'bypass_cache'))
+        self.cache_toggle = ctk.CTkCheckBox(body, text='Не использовать кэш', variable=self.bypass_cache)
+        self.cache_toggle.pack(anchor='w', pady=3)
+        row = ctk.CTkFrame(body)
+        row.pack(fill='x')
+        self.resources_button = ctk.CTkButton(row, text='Папка языков Minecraft…', command=self._select_resources)
+        self.resources_button.pack(side='left', expand=True, fill='x')
+        self.resources_auto = ctk.CTkButton(row, text='Авто', width=60, command=lambda: self._set_resources(''))
+        self.resources_auto.pack(side='right')
+        self.resources_status = ctk.CTkLabel(body, text='', wraplength=300, justify='left')
+        self.resources_status.pack(anchor='w')
+        self.var_lang.trace_add('write', self._refresh_resources)
+        self.var_mc_ver.trace_add('write', self._refresh_resources)
         self.var_mode = ctk.StringVar(value="append")
         ctk.CTkRadioButton(body, text="Доперевод · сохранить готовое", variable=self.var_mode, value="append").pack(anchor="w", pady=3)
         ctk.CTkRadioButton(body, text="Пропуск · готовность ≥90%", variable=self.var_mode, value="skip").pack(anchor="w", pady=3)
@@ -488,6 +502,8 @@ class TranslatorApp(ctk.CTk):
         )
 
     def _translation_options(self) -> TranslationOptions:
+        settings.set_many('GENERAL', {'mc_lang_version': self.var_mc_ver.get(),
+                                      'bypass_cache': self.bypass_cache.get()})
         return TranslationOptions(
             mc_dir=settings.get("GENERAL", "mc_dir"),
             language_label=self.var_lang.get(),
@@ -508,7 +524,21 @@ class TranslatorApp(ctk.CTk):
     def _open_settings(self) -> None:
         SettingsWindow(self, settings, self._after_settings_saved)
 
+    def _select_resources(self) -> None:
+        path = filedialog.askdirectory()
+        if path:
+            self._set_resources(path)
+
+    def _set_resources(self, path: str) -> None:
+        settings.set('GENERAL', 'mc_lang_dir', path)
+        self._refresh_resources()
+
+    def _refresh_resources(self, *_args) -> None:
+        source = local_terms(version=self.var_mc_ver.get(), locale=LANGUAGES[self.var_lang.get()]['file'])
+        self.resources_status.configure(text=('' if source.loaded else '⚠ ') + source.status)
+
     def _refresh_folder_label(self) -> None:
+        self._refresh_resources()
         path = settings.get("GENERAL", "mc_dir")
 
         if not path:
@@ -616,6 +646,8 @@ class TranslatorApp(ctk.CTk):
         state = "disabled" if locked else "normal"
         rev = "normal" if locked else "disabled"
         self.btn_settings.configure(state=state)
+        for control in (self.cache_toggle, self.resources_button, self.resources_auto):
+            control.configure(state=state)
         self.btn_analyze.configure(state=state)
         self.btn_start.configure(state=state)
         self.btn_stop.configure(state=rev)

@@ -31,7 +31,7 @@ FORMAT_PATTERN = re.compile(
     r"\\[nrt]|"
     r"\n|"
     r"\\+(?![\\\"])|"
-    r"%[0-9.,]*\$?[a-zA-Z%]"
+    r"%(?:[0-9]+\$)?[0-9.,]*[a-zA-Z%]"
     r")",
     flags=re.IGNORECASE,
 )

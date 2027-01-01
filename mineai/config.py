@@ -10,6 +10,9 @@ class ConfigManager:
     _DEFAULTS = {
         "GENERAL": {
             "mc_dir": "",
+            "mc_lang_dir": "",
+            "mc_lang_version": "",
+            "bypass_cache": "False",
             "theme": "Dark",
             "ui_language": "ru",
             "color": "blue",
