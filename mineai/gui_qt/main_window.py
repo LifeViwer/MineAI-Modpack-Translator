@@ -799,7 +799,7 @@ class TranslatorQtWindow(QMainWindow):
                 lines.append(t('resources.error', error=error) if error else t('resources.cached', path=path))
             else:
                 self._terms_result = None
-        for button in (self.download_button, self.refresh_button):
+        for button in (self.download_button, self.refresh_button, self.analyze_button, self.start_button):
             button.setEnabled(self._terms_pending is None and self.resources_button.isEnabled())
         self.resources_status.setText('\n'.join(lines))
         self.resources_status.setToolTip(source.status)
@@ -991,6 +991,8 @@ class TranslatorQtWindow(QMainWindow):
         )
 
     def _validate_preflight(self, *, translation: bool) -> bool:
+        if self._terms_pending is not None:
+            return False
         mc_dir = settings.get("GENERAL", "mc_dir").strip()
         if not mc_dir:
             QMessageBox.warning(self, t("dialog.minecraft_folder"), t("dialog.folder_first"))
@@ -1046,7 +1048,7 @@ class TranslatorQtWindow(QMainWindow):
         self._start_worker("translation")
 
     def _start_worker(self, kind: str) -> None:
-        if self._worker is not None:
+        if self._worker is not None or self._terms_pending is not None:
             return
         self.job_state.start()
         self._runtime_ended_at = None
@@ -1114,7 +1116,7 @@ class TranslatorQtWindow(QMainWindow):
         self._set_status(t("status.stopping"), None)
 
     def _lock_ui(self, locked: bool) -> None:
-        for button in (self.download_button, self.refresh_button):
+        for button in (self.download_button, self.refresh_button, self.analyze_button, self.start_button):
             button.setEnabled(not locked and self._terms_pending is None)
         for widget in (
             self.settings_button,
@@ -1131,8 +1133,6 @@ class TranslatorQtWindow(QMainWindow):
             self.scope_mods,
             self.scope_books,
             self.scope_quests,
-            self.analyze_button,
-            self.start_button,
             self.output_rp,
             self.output_inplace,
         ):

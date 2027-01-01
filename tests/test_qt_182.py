@@ -78,10 +78,20 @@ class DashboardTests(unittest.TestCase):
 
         w.download_button.click()
         self.assertFalse(w.refresh_button.isEnabled())
+        with patch.object(ui.QMessageBox, 'warning') as warning, patch.object(w, '_start_worker') as start:
+            for translation, button in ((True, w.start_button), (False, w.analyze_button)):
+                with self.subTest(translation=translation):
+                    self.assertFalse(button.isEnabled())
+                    self.assertFalse(w._validate_preflight(translation=translation))
+            w._start_translation()
+            w._start_analysis()
+            start.assert_not_called()
+            warning.assert_not_called()
         w.version_combo.setCurrentText('1.20.1')
         w._set_resources('manual')
         gate.set()
         wait_finished()
+        self.assertTrue(w.start_button.isEnabled() and w.analyze_button.isEnabled())
         download.assert_called_once_with('1.21.1', 'ru_ru', refresh=False)
         self.assertNotIn('old-cache', w.resources_status.text())
         download.side_effect = ValueError('checksum mismatch')

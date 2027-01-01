@@ -147,6 +147,11 @@ def semantic_review(source, translated, terms=None):
     actual = _words(translated)
     label = ' '.join(_words(source))
     terms = terms or {}
+    if re.search(r'\beggs? drop chances?\b', label):
+        if not any(w.startswith(('выпад', 'выпас', 'выпал', 'дроп')) for w in actual):
+            return 'возможно, пропущено выпадение яйца'
+        if not any(w.startswith(('шанс', 'вероятност', 'процент')) for w in actual):
+            return 'возможно, пропущена вероятность выпадения яйца'
     if label in terms and _words(terms[label]) == actual:
         return None
     names = [m[1] for m in _NAME.finditer(source)]

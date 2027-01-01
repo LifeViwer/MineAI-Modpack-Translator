@@ -22,6 +22,16 @@ class Semantics(unittest.TestCase):
             with self.subTest(source=source, output=output):
                 self.assertTrue(quality.semantic_review(source, output))
 
+    def test_egg_drop_chance(self):
+        source = 'Husk Egg Drop Chance'
+        for text in ('Яйцо кадавра', 'Шанс яйца кадавра', 'Выпадение яйца кадавра'):
+            with self.subTest(text=text):
+                self.assertTrue(quality.semantic_review(source, text))
+        for text in ('Шанс выпадения яйца кадавра', 'Вероятность дропа яиц кадавра',
+                     'С какой вероятностью выпадет яйцо кадавра'):
+            with self.subTest(text=text):
+                self.assertFalse(quality.semantic_review(source, text))
+
     def test_variants(self):
         for source, output in [
             ('Blaze Egg', 'Яйцо призыва ифрита'), ('Bogged Egg', 'Яйцо болотника'),

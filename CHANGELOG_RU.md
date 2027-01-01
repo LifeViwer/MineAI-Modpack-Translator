@@ -16,6 +16,7 @@
 
 ### Исправления
 
+- Анализ и перевод доступны после загрузки терминов. В русском переводе шанса выпадения яйца проверяются и выпадение, и вероятность, в том числе для результатов из кэша.
 - Кеш проверяется повторно с учётом модели. При повторе отклонённых строк сохраняются инструкции и подсказки, в том числе для сложной разметки. [#34](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/34) · [3e67363](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/3e67363f574517745c18eda37439a880dfc53800) · [mineai/engines/service.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/3e67363f574517745c18eda37439a880dfc53800/mineai/engines/service.py)
 
 ### Проверки и ограничения

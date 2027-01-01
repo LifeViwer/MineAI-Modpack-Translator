@@ -68,9 +68,20 @@ class Integration(unittest.TestCase):
         self.assertEqual(request.call_count, 1)
 
     @patch.object(KoboldEngine,'translate_batch')
+    def test_egg_drop_rechecks_cache_and_fresh(self, batch):
+        source = {'a': 'Husk Egg Drop Chance'}
+        good = {'a': 'Вероятность выпадения яйца пробного'}
+        batch.side_effect = [{'a': 'Шанс яйца пробного'}, good]
+        with patch.object(self.service.cache, 'get', return_value=('Выпадение яйца пробного', False)):
+            self.assertEqual(self.translate(source), good)
+        self.assertEqual(batch.call_count, 2)
+        self.assertEqual(self.translate(source), good)
+        self.assertEqual(batch.call_count, 2)
+
+    @patch.object(KoboldEngine,'translate_batch')
     def test_log_cache_and_fresh(self,mock):
         items={'a':'Husk Egg Drop Chance'}
-        mock.return_value={'a':'Шанс яйца пробного'}
+        mock.return_value={'a':'Шанс выпадения яйца пробного'}
         for _ in range(2):
             self.assertEqual(self.translate(items),mock.return_value)
         self.assertEqual(mock.call_count,1)

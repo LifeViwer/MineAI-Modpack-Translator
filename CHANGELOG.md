@@ -16,6 +16,7 @@
 
 ### Fixes
 
+- Analysis and translation wait for term downloads. Russian egg drop chance translations must retain both drop and probability, including cached results.
 - Recheck cached results and model identity. Retry rejected rows with context, including complex markers. [#34](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/34) · [3e67363](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/3e67363f574517745c18eda37439a880dfc53800) · [mineai/engines/service.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/3e67363f574517745c18eda37439a880dfc53800/mineai/engines/service.py)
 
 ### Validation and limitations
