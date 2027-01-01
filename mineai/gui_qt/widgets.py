@@ -94,6 +94,10 @@ class WrappedLabel(QLabel):
         self.setToolTip(text)
         super().setText(re.sub(r'(\S{28})(?=\S)', r'\1' + '\u200b', text))
 
+    def text(self) -> str:
+        """Return the literal value, not the soft breaks used by QLabel for layout."""
+        return self._full_text
+
     def fullText(self) -> str:
         return self._full_text
 
