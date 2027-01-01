@@ -55,8 +55,7 @@ class DashboardStats:
 def outcome_breakdown(snapshot) -> str:
     text = tr("stats.breakdown", cache=snapshot.cached_strings,
               protected=snapshot.protected_strings, fallback=snapshot.fallback_strings)
-    other = (snapshot.translated_strings - snapshot.ok_strings - snapshot.failed_strings
-             - snapshot.cached_strings - snapshot.protected_strings)
+    other = snapshot.unclassified_strings
     if other > 0:
         text += tr("stats.unclassified", count=other)
     return text

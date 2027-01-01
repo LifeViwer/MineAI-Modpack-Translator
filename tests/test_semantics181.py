@@ -6,6 +6,11 @@ from mineai import translation_quality as quality
 
 
 class Semantics(unittest.TestCase):
+    def test_indexed_precision(self):
+        masked, mapping = mask_protected_fragments('Price %1$.2f')
+        self.assertNotIn('%', masked)
+        self.assertIn('%1$.2f', mapping.values())
+
     def test_review(self):
         for source, output in [
             ('Blaze Egg', 'Яйцо'), ('Bogged Egg', 'Яйцо кадавра'),

@@ -93,6 +93,7 @@ def build_translation_prompt(
     mode: str,
     context: str,
     prompt_type: str = "mods",
+    raw_text: bool = False,
 ) -> str:
     prompt = _ORIGINAL_BUILD_TRANSLATION_PROMPT(
         payload,
@@ -100,9 +101,10 @@ def build_translation_prompt(
         mode=mode,
         context=context,
         prompt_type=prompt_type,
+        raw_text=raw_text,
     )
     separator = "\n\nDATA:\n"
-    if separator not in prompt:
+    if raw_text or separator not in prompt:
         return prompt
     head, data = prompt.rsplit(separator, 1)
     head = _renumber_rules(head)

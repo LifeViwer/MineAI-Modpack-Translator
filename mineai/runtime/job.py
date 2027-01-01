@@ -103,6 +103,8 @@ class TranslationJob:
             self.state.mark_rejected(count)
         elif name == "retry":
             self.state.mark_retry(count)
+        elif name == "skipped":
+            self.state.mark_skipped(count)
         elif name == "protected":
             self.state.mark_protected(count)
 
@@ -386,7 +388,7 @@ class TranslationJob:
             self.on_log(
                 f"Найдено: {stats.found_strings} | Обработано: {stats.translated_strings} | "
                 f"Успешно: {stats.successful_strings} | Отклонено: {stats.rejected_strings} | "
-                f"Пропущено: {stats.skipped_strings} | Предупреждения: {stats.warning_count} | "
+                f"Пропущено: {stats.skipped_strings} | Без категории: {stats.unclassified_strings} | Предупреждения: {stats.warning_count} | "
                 f"Переведено движком: {stats.ok_strings - stats.fallback_strings} | "
                 f"Google fallback: {stats.fallback_strings} | Кеш: {stats.cached_strings} | "
                 f"Сохранено: {stats.protected_strings} | Ошибки: {stats.error_strings} | "

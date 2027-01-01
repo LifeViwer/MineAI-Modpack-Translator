@@ -94,6 +94,7 @@ def build_translation_prompt(
     mode: str,
     context: str,
     prompt_type: str = "mods",
+    raw_text: bool = False,
 ) -> str:
     blob = json.dumps(payload, ensure_ascii=False)
     prompts = load_prompts()
@@ -122,6 +123,12 @@ def build_translation_prompt(
     else:
         # Иначе блок дописывается сразу после тех. правил
         tech_rules = f"{tech_rules}\n\n{manifest}"
+
+    if raw_text:
+        return (f"{intro}\n{tech_rules}\n"
+                "For this fragment override JSON output rules: return ONLY translated text. "
+                "Preserve all [#N#] placeholders exactly.\n"
+                f"TEXT TO TRANSLATE:\n{next(iter(payload.values()))}")
 
     return (
         f"{intro}\n\n"
@@ -422,6 +429,17 @@ class BatchLlmEngine(TranslationEngine):
         callbacks: EngineCallbacks,
         retry_budget=None,
     ) -> list[str]:
+        def with_context(payload, prompt):
+            if target_lang["api"] == "ru":
+                from mineai.engines.glossary import hints
+                prompt = hints(payload, self.context if self.prompt_type == "mods" else "", getattr(self, "term_source", None)) + prompt
+            reasons = getattr(self, "review_reasons", {})
+            corrections = {k: reasons[k] for k in payload if k in reasons}
+            if corrections:
+                context = json.dumps(self.context, ensure_ascii=False)
+                prompt = f"Context: {context}\nИсправь ошибки предыдущего перевода: " + json.dumps(corrections, ensure_ascii=False) + "\n" + prompt
+            return prompt
+
         PLACEHOLDER_THRESHOLD = 20
         CHUNK_SIZE = 3
         # Разделяем ключи на обычные и сложные
@@ -457,18 +475,16 @@ class BatchLlmEngine(TranslationEngine):
                     return chunk_keys
 
                 # Для чанков НЕ используем JSON — модель отвечает чистым текстом
-                chunk_manifest = build_marker_manifest({"TEXT": sub_text})
-                sub_prompt = (
-                    f"Translate the following text into {target_lang['name']}.\n"
-                    f"RULES:\n"
-                    f"1. Output ONLY the translated text, no explanations.\n"
-                    f"2. You MUST preserve ALL [#N#] placeholders exactly as they appear in the original text.\n\n"
-                    f"{chunk_manifest}\n\n"
-                    f"TEXT TO TRANSLATE:\n{sub_text}"
+                sub_prompt = build_translation_prompt(
+                    {key: sub_text}, target_lang["name"], mode=self.mode,
+                    context=self.context, prompt_type=self.prompt_type, raw_text=True,
                 )
+                sub_prompt = with_context({key: item.masked}, sub_prompt)
 
                 chunk_ok = False
                 for _attempt in range(1 + min(1, self.retries)):
+                    if not callbacks.should_run():
+                        return chunk_keys
                     if _attempt and callbacks.on_metric:
                         callbacks.on_metric("retry", 1)
                     try:
@@ -490,7 +506,7 @@ class BatchLlmEngine(TranslationEngine):
                             chunk_ok = True
                             callbacks.on_log(f"   ✔️ Чанк {sub_idx}/{len(sub_chunks)} переведен", "green")
                             break
-                        if raw and _attempt < self.retries and self.retries > 1:
+                        if raw and _attempt < self.retries and self.retries > 1 and callbacks.should_run():
                             if callbacks.on_metric:
                                 callbacks.on_metric("retry", 1)
                             fixed = repair_markers(
@@ -534,14 +550,7 @@ class BatchLlmEngine(TranslationEngine):
                 context=self.context,
                 prompt_type=self.prompt_type,
             )
-            if target_lang["api"] == "ru":
-                from mineai.engines.glossary import hints
-                prompt = hints(payload, self.context if self.prompt_type == "mods" else "", getattr(self, "term_source", None)) + prompt
-            reasons = getattr(self, "review_reasons", {})
-            corrections = {k: reasons[k] for k in payload if k in reasons}
-            if corrections:
-                context = json.dumps(self.context, ensure_ascii=False)
-                prompt = f"Context: {context}\nИсправь ошибки предыдущего перевода: " + json.dumps(corrections, ensure_ascii=False) + "\n" + prompt
+            prompt = with_context(payload, prompt)
             callbacks.on_status(f"⏳ {self.label}: пакет {len(normal_keys)}...")
             try:
                 content = self._call_api(prompt, self.max_tokens)

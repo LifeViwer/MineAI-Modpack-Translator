@@ -155,7 +155,19 @@ class TranslationService:
         self._bad_quality = Consistency()
         self._term_status = None
 
-    def _cache_language(self, engine, lang, context, prompt_type, callbacks, digest_terms):
+    @staticmethod
+    def _probe_model():
+        try:
+            response = requests.get(KOBOLD_MODELS_URL, timeout=2)
+            response.raise_for_status()
+            models = response.json()["data"]
+            if len(models) == 1 and isinstance(models[0]["id"], str):
+                return models[0]["id"].strip() or None
+        except (requests.RequestException, ValueError, TypeError, KeyError, IndexError):
+            pass
+        return None
+
+    def _cache_language(self, engine, lang, context, prompt_type, callbacks, digest_terms, local_model=None):
         code = lang["api"]
         if self.engine_name in ("google", "deepl"):
             scope = (lang, context, prompt_type, digest_terms, self.mc_version, TERMINOLOGY_FIXES)
@@ -167,22 +179,7 @@ class TranslationService:
         if isinstance(engine, OpenRouterEngine):
             model = (engine.api_url, engine.model)
         else:
-            if not hasattr(self, "_local_model"):
-                self._local_model = None
-                try:
-                    response = requests.get(KOBOLD_MODELS_URL, timeout=2)
-                    response.raise_for_status()
-                    models = response.json()["data"]
-                    if len(models) == 1 and isinstance(models[0]["id"], str):
-                        self._local_model = models[0]["id"].strip()
-                except (requests.RequestException, ValueError, TypeError, KeyError, IndexError):
-                    pass
-                if self._local_model:
-                    callbacks.on_log(f"Модель: {model_label(self._local_model)}", "cyan")
-                else:
-                    self.cache = TranslationCache(None)
-                    callbacks.on_log("Модель не определена однозначно: кеш только в памяти", "yellow")
-            model = self._local_model
+            model = local_model
         scope = (self.engine_name, self.ai_provider, model, self.ai_mode, prompt_type,
                  lang, context, load_prompts(), TERMINOLOGY_FIXES, digest_terms, self.mc_version)
         digest = hashlib.sha256(json.dumps(scope, sort_keys=True).encode()).hexdigest()
@@ -292,7 +289,15 @@ class TranslationService:
         russian = target_lang["api"] == "ru"
         local = local_terms(version=self.mc_version, locale=target_lang.get('file', 'ru_ru'))
         terms, digest = glossary(context if prompt_type == "mods" else "", local) if russian else ({}, local.digest)
-        cache_lang = self._cache_language(engine, target_lang, context, prompt_type, callbacks, digest)
+        local_engine = isinstance(engine, KoboldEngine)
+        model = self._probe_model() if local_engine and not self.bypass_cache else None
+        cache_enabled = not self.bypass_cache and (not local_engine or bool(model))
+        if local_engine and not self.bypass_cache:
+            if model:
+                callbacks.on_log(f"Модель: {model_label(model)}", "cyan")
+            else:
+                callbacks.on_log("Модель не определена однозначно: кеш отключён", "yellow")
+        cache_lang = self._cache_language(engine, target_lang, context, prompt_type, callbacks, digest, model)
         if self._term_status != local.status:
             callbacks.on_log(local.status, 'cyan' if local.loaded else 'yellow')
             self._term_status = local.status
@@ -336,11 +341,11 @@ class TranslationService:
             check_term(item.original, text, source_label)
             accepted.add(owner_key)
             if identity:
-                if not self.bypass_cache:
+                if cache_enabled:
                     self.cache.set_identity(cache_lang, item.original)
                 metric("protected", len(output_keys))
             else:
-                if not self.bypass_cache and "Google" not in source_label:
+                if cache_enabled and "Google" not in source_label:
                     self.cache.set(cache_lang, item.original, text)
                 metric("ok", len(output_keys))
                 if "Google" in source_label:
@@ -355,6 +360,10 @@ class TranslationService:
             engine_result: dict[str, str],
             source_label: str,
         ) -> None:
+            nonlocal cache_enabled
+            if local_engine and cache_enabled and self._probe_model() != model:
+                cache_enabled = False
+                callbacks.on_log("Модель изменилась или недоступна: запись кеша отключена", "yellow")
             for key, text in engine_result.items():
                 if key not in requested or key not in pending:
                     continue
@@ -379,7 +388,7 @@ class TranslationService:
             masked, mapping = mask_protected_fragments(text)
             item = EngineItem(key=key, original=text, masked=masked, mapping=mapping)
 
-            hit, is_imported = (None, False) if self.bypass_cache else self.cache.get(cache_lang, text)
+            hit, is_imported = (None, False) if not cache_enabled else self.cache.get(cache_lang, text)
             if hit is not None:
                 valid, reason, _id = validate_candidate(key, item, hit)
                 if valid:

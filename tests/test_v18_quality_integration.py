@@ -22,8 +22,50 @@ class Integration(unittest.TestCase):
         self.callbacks=EngineCallbacks(lambda:True,lambda:None,lambda msg,color:self.logs.append(msg),lambda *_:None)
         config=Mock(); config.getboolean.return_value=False;config.getint.return_value=1
         self.service=TranslationService('ai',TranslationCache(None),config,ai_batch=1)
-        self.service._local_model='unit-model'
+        discovery = patch('mineai.engines.service.requests.get')
+        self.models = discovery.start().return_value.json
+        self.addCleanup(discovery.stop)
+        self.models.return_value = {'data': [{'id': 'A'}]}
         self.translate=lambda source: self.service.translate_dict(source,RU,self.callbacks,context='Artifacts')
+
+    @patch.object(KoboldEngine, 'translate_batch')
+    def test_model_switch_before_read(self, batch):
+        batch.side_effect = [{'a': 'Привет'}, {'a': 'Здравствуйте'}]
+        self.translate({'a': 'Hello'})
+        self.models.return_value = {'data': [{'id': 'B'}]}
+        self.assertEqual(self.translate({'a': 'Hello'}), {'a': 'Здравствуйте'})
+
+    @patch.object(KoboldEngine, 'translate_batch')
+    def test_model_switch_during_request(self, batch):
+        def switch(*args):
+            self.models.return_value = {'data': [{'id': 'B'}]}
+            return {'a': 'Привет'}
+        batch.side_effect = switch
+        with patch.object(self.service.cache, 'set') as write:
+            self.translate({'a': 'Hello'})
+            write.assert_not_called()
+
+    @patch.object(KoboldEngine, '_request')
+    def test_complex_review_rejected(self, request):
+        prompts = []
+        def answer(prompt, *args, **kwargs):
+            prompts.append(prompt)
+            return prompt.split('TEXT TO TRANSLATE:')[-1].strip().replace('Pig Egg', 'Яйцо коровы')
+        request.side_effect = answer
+        with patch('mineai.engines.llm_common.load_prompts', return_value={
+                'mods': 'CUSTOM {context}', 'technical': 'KEEP {markers}'}):
+            result = self.translate({'a': 'Pig Egg ' + '%s ' * 21})
+        self.assertEqual(result['a'], 'Pig Egg ' + '%s ' * 21)
+        for required in ('существо: pig', 'pig → Свинья', 'CUSTOM Artifacts', 'KEEP'):
+            self.assertIn(required, prompts[-1])
+
+    @patch.object(KoboldEngine, '_request')
+    def test_complex_cancel_before_retry(self, request):
+        self.callbacks.should_run = lambda: not request.called
+        request.return_value = 'bad markers'
+        source = {'a': 'Pig Egg ' + '%s ' * 21}
+        self.assertEqual(self.translate(source), source)
+        self.assertEqual(request.call_count, 1)
 
     @patch.object(KoboldEngine,'translate_batch')
     def test_log_cache_and_fresh(self,mock):
