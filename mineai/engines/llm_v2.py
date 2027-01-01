@@ -24,7 +24,7 @@ _BARE_MARKER_PATTERN = re.compile(
 )
 
 _ORIGINAL_BUILD_TRANSLATION_PROMPT = _base.build_translation_prompt
-_ORIGINAL_GET_DEFAULT_PROMPTS = _base.get_default_prompts
+get_default_prompts = _base.get_default_prompts
 
 
 def _placeholder_sequence(text: str) -> tuple[str, ...]:
@@ -73,21 +73,6 @@ def build_marker_manifest(payload: dict[str, str]) -> str:
         "sequence — no skips, no renumbering, no repeats, no reordering, "
         "and no extra markers."
     )
-
-
-def get_default_prompts() -> dict[str, str]:
-    prompts = dict(_ORIGINAL_GET_DEFAULT_PROMPTS())
-    prompts["technical"] = (
-        "STRICT RULES:\n"
-        "1. Copy every JSON key exactly; translate only human-readable string values.\n"
-        "2. Preserve ALL [#N#] placeholders exactly and keep the exact SOURCE ORDER. "
-        "Never add, remove, rename, duplicate, or move markers.\n"
-        "3. Never invent placeholder-like tokens or formatting markers absent from the source.\n"
-        "4. MUST escape all newlines as \\n. DO NOT output raw/literal newlines inside JSON strings.\n"
-        "5. Output ONLY one raw valid JSON object. No markdown, code fences, comments, "
-        "explanations, or intro text."
-    )
-    return prompts
 
 
 def _renumber_rules(text: str) -> str:
@@ -172,7 +157,6 @@ def repair_markers(
 # The inherited _translate_chunk() resolves these helpers through llm_common's
 # module globals at runtime, so patching them here upgrades validation without
 # copying the large legacy implementation.
-_base.get_default_prompts = get_default_prompts
 _base.build_marker_manifest = build_marker_manifest
 _base.build_translation_prompt = build_translation_prompt
 _base.placeholders_match = placeholders_match

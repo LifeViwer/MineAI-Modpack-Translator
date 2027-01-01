@@ -6,9 +6,15 @@
 
 ### Highlights
 
+- Нажмите «Проверить», чтобы отличить введённые настройки от подключения к API с выбранной моделью в списке. Текст на перевод не отправляется. Пока без PR · [d921415](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/d921415d402449a5d6ddec3c0b27f572d12392b6) · [mineai/engines/model_check.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/d921415d402449a5d6ddec3c0b27f572d12392b6/mineai/engines/model_check.py)
+
 - Подсказки учитывают локальную пару языков Minecraft и контекст мода. [#32](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/32) · [a362b26](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/a362b261dffff3a411e7cba69623405bc4c03590) · [mineai/local_terms.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/a362b261dffff3a411e7cba69623405bc4c03590/mineai/local_terms.py)
 
 ### Changes
+
+- Номер сборки EXE, дата по UTC и Git SHA доступны в подсказке заголовка и журнале запуска. Пока без PR · [fc24694](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/fc2469435a220e9abb932ba6f6f562d8a2792414) · [mineai/gui_qt/main_window.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/fc2469435a220e9abb932ba6f6f562d8a2792414/mineai/gui_qt/main_window.py)
+
+- При загрузке обновляются стандартные промпты Minecraft, а пользовательские правила сохраняются. Пока без PR · [5b7d9ea](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/5b7d9ead96ab949279aae0096513d1723910fd40) · [mineai/engines/llm_common.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/5b7d9ead96ab949279aae0096513d1723910fd40/mineai/engines/llm_common.py)
 
 - CI проверяет версию Windows EXE и заголовок отвечающего окна. [#32](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/32) · [39e5fda](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/39e5fda3375b1a89914637c29233691a4d702dfc) · [.github/workflows/tests.yml](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/39e5fda3375b1a89914637c29233691a4d702dfc/.github/workflows/tests.yml)
 
@@ -22,11 +28,11 @@
 
 ### Validation and limitations
 
-Локально: 319 успешно, 9 пропущено. FTB Evolution 1.42.0: повтор с имитацией переводчика. Модель и игра не проверены.
+Локально: 336 тестов пройдено (Qt без экрана, имитация HTTP). EXE Windows, реальные провайдеры и игра не проверялись. Список моделей не гарантирует доступ к генерации. FTB Evolution 1.42.0: только имитация.
 
 ### Full changelog
 
-[Candidate: BETAv17 → BETAv18](https://github.com/LifeViwer/MineAI-Modpack-Translator/compare/9f91189ee0a759df50e5fb0d96d0c05750d10feb...29eef2076b607c7700a18ec81e9b81edfaa94f22)
+[Candidate: BETAv17 → BETAv18](https://github.com/LifeViwer/MineAI-Modpack-Translator/compare/9f91189ee0a759df50e5fb0d96d0c05750d10feb...d921415d402449a5d6ddec3c0b27f572d12392b6)
 
 ## разработка BETAv17
 
