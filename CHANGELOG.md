@@ -2,6 +2,34 @@
 
 [Русский](CHANGELOG_RU.md) · [Release note template](docs/release-notes-template.md)
 
+## Unreleased — 10.0.0 - BETAv18.3
+
+### Highlights
+
+- Russian glossary checks accept supported inflections and flag mismatched adjective endings. Direct commit, no PR. [f57a216dbfad386ac32dc0a018447f047b30fa38](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/f57a216dbfad386ac32dc0a018447f047b30fa38) · [mineai/translation_quality.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/f57a216dbfad386ac32dc0a018447f047b30fa38/mineai/translation_quality.py)
+
+### Changes
+
+- Qt keeps model, task and build details visible. App and test build versions now match. Direct commit, no PR. [bec305af8b10870c799ded8f56d8ac3606e776f9](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/bec305af8b10870c799ded8f56d8ac3606e776f9) · [mineai/gui_qt/main_window.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/bec305af8b10870c799ded8f56d8ac3606e776f9/mineai/gui_qt/main_window.py) · [mineai/gui_qt/widgets.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/bec305af8b10870c799ded8f56d8ac3606e776f9/mineai/gui_qt/widgets.py) · [mineai/__init__.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/bec305af8b10870c799ded8f56d8ac3606e776f9/mineai/__init__.py) · [.github/workflows/tests.yml](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/bec305af8b10870c799ded8f56d8ac3606e776f9/.github/workflows/tests.yml)
+
+- Mod labels and quantities are recognized in context. Direct commit, no PR. [fcac495ab859e21fb6c713f56043b43148d58ad4](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/fcac495ab859e21fb6c713f56043b43148d58ad4) · [mineai/mod_labels.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/fcac495ab859e21fb6c713f56043b43148d58ad4/mineai/mod_labels.py) · [mineai/text_processing.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/fcac495ab859e21fb6c713f56043b43148d58ad4/mineai/text_processing.py)
+
+### Fixes
+
+- Sidebar cache paths and model IDs wrap without adding invisible characters to the value returned by the widget. Direct commit, no PR. [a9322ad7a5a4c50a01c8e39de9b687f028744960](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/a9322ad7a5a4c50a01c8e39de9b687f028744960) · [widgets.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/a9322ad7a5a4c50a01c8e39de9b687f028744960/mineai/gui_qt/widgets.py)
+
+- Protect punctuation and command arguments during translation and recheck markers in cached results. Direct commit, no PR. [fcac495ab859e21fb6c713f56043b43148d58ad4](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/fcac495ab859e21fb6c713f56043b43148d58ad4) · [mineai/formatkit_bridge.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/fcac495ab859e21fb6c713f56043b43148d58ad4/mineai/formatkit_bridge.py) · [mineai/engines/service.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/fcac495ab859e21fb6c713f56043b43148d58ad4/mineai/engines/service.py) · [mineai/text_processing.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/fcac495ab859e21fb6c713f56043b43148d58ad4/mineai/text_processing.py)
+
+- In-place book translation no longer reports a bad ZIP when earlier entries shift during rewriting. Direct commit, no PR. [27fbb7786514880a3010dc643346b7db710af64d](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/27fbb7786514880a3010dc643346b7db710af64d) · [mineai/processors/jar.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/27fbb7786514880a3010dc643346b7db710af64d/mineai/processors/jar.py)
+
+### Validation and limitations
+
+- Offline archive checks used a mock translator, not live generation or in-game testing. Direct commit, no PR. [27fbb7786514880a3010dc643346b7db710af64d](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/27fbb7786514880a3010dc643346b7db710af64d) · [tests/test_jar_inplace_safety.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/27fbb7786514880a3010dc643346b7db710af64d/tests/test_jar_inplace_safety.py)
+
+### Full changelog
+
+[Candidate: v9.3.1-beta → BETAv18.3](https://github.com/LifeViwer/MineAI-Modpack-Translator/compare/v9.3.1-beta...27fbb7786514880a3010dc643346b7db710af64d)
+
 ## Unreleased — 10.0.0 - BETAv18.2
 
 ### Highlights
@@ -16,7 +44,6 @@
 
 ### Fixes
 
-- Sidebar cache paths and model IDs wrap without adding invisible characters to the value returned by the widget. Direct commit, no PR. [a9322ad7a5a4c50a01c8e39de9b687f028744960](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/a9322ad7a5a4c50a01c8e39de9b687f028744960) · [widgets.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/a9322ad7a5a4c50a01c8e39de9b687f028744960/mineai/gui_qt/widgets.py)
 - Protect mod names in compatibility settings and recognize loader-qualified contexts. [#35](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/35) · [d8f95c1](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/d8f95c110c588cdd202511ea99cd215b0ddf073e) · [mineai/mod_labels.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/d8f95c110c588cdd202511ea99cd215b0ddf073e/mineai/mod_labels.py)
 
 - Recognize compound mob names, check egg drop probabilities and reject added glossary arrows, including on cache reads. [#35](https://github.com/LifeViwer/MineAI-Modpack-Translator/pull/35) · [d8f95c1](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/d8f95c110c588cdd202511ea99cd215b0ddf073e) · [mineai/translation_quality.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/d8f95c110c588cdd202511ea99cd215b0ddf073e/mineai/translation_quality.py)
