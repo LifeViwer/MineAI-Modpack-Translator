@@ -45,19 +45,47 @@ class Audit183(unittest.TestCase):
                             expected = candidate.replace('[#0#]', root) if args == value else source
                             self.assertEqual((valid, output), (args == value, expected))
 
+    def test_execute_chain(self):
+        source = 'Try /execute as Steve if entity Alex run say hello.'
+        work = plan(source)
+        for suffix in ('', ' if entity Alex run say hello'):
+            text = 'Введите [#0#] as Steve' + suffix + '.'
+            self.assertEqual(validate_locale_candidate(work, KEY, text)[0], bool(suffix))
+            self.assertEqual(json.loads(build_locale_output(work, {KEY: text}))['help'],
+                             text.replace('[#0#]', '/execute') if suffix else source)
+
     def test_prose(self):
         for source, candidate in (
                 ('Try /team join blue to play.', 'Введите [#0#] join blue для игры.'),
+                ('Try /team join blue if needed.', 'Введите [#0#] join blue if needed.'),
                 ('Try /other for details.', 'Введите [#0#] для справки.'),
                 ('/omegamute shows help.', '[#0#] показывает справку.')):
             work = plan(source)
             self.assertTrue(validate_locale_candidate(work, KEY, candidate)[0])
             self.assertNotEqual(json.loads(build_locale_output(work, {KEY: candidate}))['help'], source)
 
+    def test_command_suffix(self):
+        for source, text, valid in (
+                ("Try '/team join blue'.", 'Введите [#0#] join blue in Steve.', False),
+                ('Try /execute as Steve.', 'Введите [#0#] as Steve if entity Steve.', False),
+                ('Try /execute if entity Steve run say hello to test.',
+                 'Введите [#0#] if entity Steve run say hello для проверки.', True)):
+            with self.subTest(source=source):
+                work = plan(source)
+                root = '/team' if '/team' in source else '/execute'
+                output = json.loads(build_locale_output(work, {KEY: text}))['help']
+                self.assertEqual((validate_locale_candidate(work, KEY, text)[0], output),
+                                 (valid, text.replace('[#0#]', root) if valid else source))
+
     def test_invalid_cached_command(self):
+        for extra in ('Steve', 'in Steve'):
+            with self.subTest(extra=extra):
+                self.check_cached_command(extra)
+
+    def check_cached_command(self, extra):
         work = plan("Try '/team join blue'.")
         cache, config, engine = Mock(), Mock(), Mock()
-        cache.get.return_value = ('Введите [#0#] join blue Steve.', False)
+        cache.get.return_value = (f'Введите [#0#] join blue {extra}.', False)
         config.getint.return_value = 10
         config.getboolean.return_value = False
         service = TranslationService('ai', cache, config)
