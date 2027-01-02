@@ -146,11 +146,16 @@ def plan_locale_work(
     )
 
 
-# Unquoted examples have no grammar: stop at common English prose transitions.
+# Only an unambiguous prose suffix ends an example. In "join in to play"
+# the first transition is a literal, and "to play" introduces the explanation.
+_PROSE = r'(?:to|for|and|or|in|with|if|when|is|will|can|shows|displays|opens)'
 _COMMAND_ARGS = re.compile(
-    r'(?:[ \t]+(?!(?:to|for|and|or|in|with|if|when|is|will|can|shows|displays|opens)\b)[A-Za-z0-9_-]+)+'
+    rf'(?:[ \t]+(?!{_PROSE}[ \t]+(?!{_PROSE}\b)[A-Za-z0-9_-])[A-Za-z0-9_-]+)+'
 )
-
+# Conditions and run actions can occur anywhere in an execute chain.
+# Keep 'if' and 'in' literal; allow a trailing purpose clause ('to test').
+_EXECUTE_ARGS = re.compile(r'(?:[ \t]+(?!to[ \t]+[A-Za-z0-9_-])[A-Za-z0-9_-]+)+')
+_ASCII_TAIL = re.compile(r'(?:[ \t]+[A-Za-z0-9_-]+)+')
 
 # Horizontal tab and Unicode space separators (Zs), never line breaks.
 _COMMAND_PADDING = "\t \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u202f\u205f\u3000"
@@ -169,7 +174,8 @@ def _command_error(unit, candidate):
         closing = _COMMAND_QUOTES.get(unit.text[:start].rstrip(_COMMAND_PADDING)[-1:])
         end = unit.text.find(closing, root_end) if closing else -1
         if end < 0:
-            args = _COMMAND_ARGS.match(unit.text, root_end)
+            pattern = _EXECUTE_ARGS if fragment.value == '/execute' else _COMMAND_ARGS
+            args = pattern.match(unit.text, root_end)
             end = args.end() if args else root_end
         pos = candidate.find(fragment.placeholder)
         quote = _COMMAND_QUOTES.get(candidate[:pos].rstrip(_COMMAND_PADDING)[-1:]) if pos > 0 else None
@@ -178,8 +184,16 @@ def _command_error(unit, candidate):
             command, closed, _ = candidate[pos:].partition(quote)
             if not closed or command.rstrip(_COMMAND_PADDING) != literal:
                 return f"FormatKit: preserve command {literal}"
-        if len(literal) > len(fragment.placeholder):
-            if not re.search(re.escape(literal) + r"(?![\w-])", candidate):
+        else:
+            # Even after quote removal, compare the whole example, not a prefix.
+            tail = pos + len(literal)
+            # English prose may be retained verbatim, but a new ASCII tail
+            # cannot become prose just by starting with e.g. 'in' or 'if'.
+            extra = _ASCII_TAIL.match(candidate, tail)
+            original = _ASCII_TAIL.match(unit.text, end)
+            if (pos < 0 or not candidate.startswith(literal, pos)
+                    or re.match(r"[\w-]", candidate[tail:])
+                    or (extra and (not original or extra[0] != original[0]))):
                 return f"FormatKit: preserve command {literal}"
     return None
 
