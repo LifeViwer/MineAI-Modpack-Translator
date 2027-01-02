@@ -160,9 +160,16 @@ def _command_error(unit, candidate):
         start = unit.text.find(fragment.placeholder)
         if start < 0:
             continue
-        args = _COMMAND_ARGS.match(unit.text, start + len(fragment.placeholder))
-        if args:
-            literal = unit.text[start:args.end()]
+        root_end = start + len(fragment.placeholder)
+        closing = {"'": "'", '"': '"', "`": "`", "“": "”", "‘": "’", "«": "»"}.get(unit.text[start - 1:start])
+        end = unit.text.find(closing, root_end) if closing else -1
+        if end < 0:
+            args = _COMMAND_ARGS.match(unit.text, root_end)
+            if not args:
+                continue
+            end = args.end()
+        if end > root_end:
+            literal = unit.text[start:end]
             if not re.search(re.escape(literal) + r"(?![\w-])", candidate):
                 return f"FormatKit: preserve command {literal}"
     return None

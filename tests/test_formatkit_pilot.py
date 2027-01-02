@@ -10,6 +10,7 @@ from mineai.formatkit_bridge import (
     build_locale_output,
     plan_locale_work,
     target_path_for_locale,
+    validate_locale_candidate,
 )
 from mineai.processors.formatkit_pilot import (
     FormatKitJarProcessor,
@@ -60,6 +61,30 @@ class FormatKitBridgeTests(unittest.TestCase):
         self.assertIn("/create", output["b"])
         self.assertIn("%s", output["b"])
         self.assertEqual(output["tech"], "demo.resource_id")
+
+    def test_command_arguments_before_prose(self) -> None:
+        def translate(text):
+            return (text.replace("Try ", "Введите ").replace(" in chat", " в чате")
+                    .replace("'", "«", 1).replace("'", "»").replace('"', ""))
+
+        for source, argument in (
+            ("Try '/team join in'", "in"),
+            ("Try '/execute if entity Steve run say hello'", "hello"),
+            ('Try "/team join in"', "in"),
+            ("Try /team join blue in chat", "blue"),
+        ):
+            with self.subTest(source=source):
+                work = plan_locale_work(
+                    "assets/demo/lang/en_us.json", json.dumps({"a": source}), "ru_ru", None, "force"
+                )
+                assert work is not None
+                good = translate(work.pending["key:a"])
+                bad = good.replace(" " + argument, " changed")
+                self.assertTrue(validate_locale_candidate(work, "key:a", good)[0])
+                self.assertEqual(json.loads(build_locale_output(work, {"key:a": good}))["a"], translate(source))
+                with self.subTest(stage="validation"):
+                    self.assertFalse(validate_locale_candidate(work, "key:a", bad)[0])
+                self.assertEqual(json.loads(build_locale_output(work, {"key:a": bad}))["a"], source)
 
     def test_unicode_prose_slash_is_not_protected_but_real_command_is(self) -> None:
         work = plan_locale_work(
