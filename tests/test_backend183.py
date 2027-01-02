@@ -47,6 +47,20 @@ class Backend183(unittest.TestCase):
             self.assertFalse(validate_locale_candidate(work, 'key:help', bad)[0])
             self.assertEqual(json.loads(build_locale_output(work, {'key:help': bad}))['help'], source)
 
+    def test_command_quote_padding(self):
+        for source in ('Try /team join blue.', "Try '/team join blue'", "Try ' /team join blue\t '"):
+            work = plan_locale_work('assets/test/lang/en_us.json', json.dumps({'help': source}),
+                                    'ru_ru', None, 'force')
+            for good in ('Введите « [#0#] join blue »', 'Введите «\t[#0#] join blue»',
+                         'Введите «[#0#] join blue\t»'):
+                for extra in (' Steve', ''):
+                    target = good.replace('blue', 'blue' + extra)
+                    with self.subTest(source=source, target=target):
+                        output = json.loads(build_locale_output(work, {'key:help': target}))['help']
+                        expected = source if extra else target.replace('[#0#]', '/team')
+                        self.assertEqual((validate_locale_candidate(work, 'key:help', target)[0], output),
+                                         (not extra, expected))
+
     def test_other_command_arguments(self):
         for root, args, suffix in (('/other', 'listen all', ''), ('/omegamute', 'listen allies', ''),
                                    ('/team', 'join red-team', ' to play.'), ('/warp', 'home', '!'),

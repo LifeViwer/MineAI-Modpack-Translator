@@ -164,17 +164,19 @@ def _command_error(unit, candidate):
         if start < 0:
             continue
         root_end = start + len(fragment.placeholder)
-        closing = _COMMAND_QUOTES.get(unit.text[start - 1:start])
+        closing = _COMMAND_QUOTES.get(unit.text[:start].rstrip(" \t")[-1:])
         end = unit.text.find(closing, root_end) if closing else -1
         if end < 0:
             args = _COMMAND_ARGS.match(unit.text, root_end)
             end = args.end() if args else root_end
         pos = candidate.find(fragment.placeholder)
-        quote = _COMMAND_QUOTES.get(candidate[pos - 1:pos]) if pos > 0 else None
-        if quote and candidate[pos:].partition(quote)[:2] != (unit.text[start:end], quote):
-            return f"FormatKit: preserve command {unit.text[start:end]}"
-        if end > root_end:
-            literal = unit.text[start:end]
+        quote = _COMMAND_QUOTES.get(candidate[:pos].rstrip(" \t")[-1:]) if pos > 0 else None
+        literal = unit.text[start:end].rstrip(" \t")
+        if quote:
+            command, closed, _ = candidate[pos:].partition(quote)
+            if not closed or command.rstrip(" \t") != literal:
+                return f"FormatKit: preserve command {literal}"
+        if len(literal) > len(fragment.placeholder):
             if not re.search(re.escape(literal) + r"(?![\w-])", candidate):
                 return f"FormatKit: preserve command {literal}"
     return None
