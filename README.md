@@ -6,7 +6,7 @@ A desktop app for translating English resources in **Minecraft Java Edition** in
 
 ## 10.0.0 - BETAv18
 
-- **GUI (P2.3):** Russian LLM hints now distinguish Minecraft and mod-specific terms. Glossary mismatches produce warnings, not automatic corrections.
+- **GUI (P2.3):** Russian LLM hints now distinguish Minecraft and mod-specific terms. Semantic checks can reject translations.
 - **Experimental tools, not GUI controls:** P2.0 exposes transport, SQLite memory and XLIFF through the FormatKit Python API. Use the source CLI to compare English locale keys (P2.1) or approve translations (P2.2). Set `MINEAI_APPROVED_TM` before launch to reuse eligible exact matches before the machine cache.
 
 Use the resource selector to choose a local installation or a matching en_us.json and target locale folder. Priority: MINEAI_MC_LANG_DIR, manual folder, selected game folder, default installation. Check the detected version (latest installed may differ from your pack) and term count. User terms take priority. No bundled game files or downloads. Bypass the translation cache in the GUI for a clean test. Review warnings manually.
@@ -31,7 +31,7 @@ Start the local server on `localhost:5001` with one model listed by `/v1/models`
 
 For an in-memory run use PowerShell: `$env:MINEAI_CLEAN_CACHE='1'; .\MineAI_Translator.exe`. Remove the variable before restarting for normal caching. To supply Russian hints set `MINEAI_MC_LANG_DIR` to a directory with matching `en_us.json` and `ru_ru.json` from your game version. Up to 12 relevant terms are sent with the batch; English → Russian entries in `dictionary.json` take priority. Hints do not guarantee inflection. Without game files translation still works.
 
-Russian LLM hints include common Minecraft labels (e.g. `Horse Egg → Яйцо лошади`) and mod-specific terms (`Shaft → Вал` only in the Create mod context). English → Russian dictionary entries are hints, not search-and-replace rules. For standalone Russian labels, a yellow log warning flags possible conflicts with the glossary, including cache hits. The check compares short stems to allow inflections; it can miss errors or flag synonyms. It never rejects or rewrites a translation, and does not change approved memory.
+Russian LLM hints include common Minecraft labels (e.g. `Horse Egg → Яйцо лошади`) and mod-specific terms (`Shaft → Вал` only in the Create mod context). English → Russian dictionary entries are hints, not search-and-replace rules. For English → Russian, semantic checks can reject a candidate, including a cache hit, for issues such as the wrong material or mismatched inflections. A rejected cache hit goes back for translation. With retries enabled, OpenRouter and Kobold can retry rejected translations with the rejection reason. Review other warnings manually: checks can miss errors or flag valid wording.
 
 Known mod names and technical shortcuts are kept. Blank continuations and their preceding lines are retried separately. The log separates engine results, fallback, cache, preserved originals and failures. Retries are additional requests, not additional lines.
 
