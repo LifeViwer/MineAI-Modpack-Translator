@@ -152,6 +152,8 @@ _COMMAND_ARGS = re.compile(
 )
 
 
+# Horizontal tab and Unicode space separators (Zs), never line breaks.
+_COMMAND_PADDING = "\t \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u202f\u205f\u3000"
 _COMMAND_QUOTES = {"'": "'", '"': '"', "`": "`", "“": "”", "‘": "’", "«": "»"}
 
 
@@ -164,17 +166,17 @@ def _command_error(unit, candidate):
         if start < 0:
             continue
         root_end = start + len(fragment.placeholder)
-        closing = _COMMAND_QUOTES.get(unit.text[:start].rstrip(" \t")[-1:])
+        closing = _COMMAND_QUOTES.get(unit.text[:start].rstrip(_COMMAND_PADDING)[-1:])
         end = unit.text.find(closing, root_end) if closing else -1
         if end < 0:
             args = _COMMAND_ARGS.match(unit.text, root_end)
             end = args.end() if args else root_end
         pos = candidate.find(fragment.placeholder)
-        quote = _COMMAND_QUOTES.get(candidate[:pos].rstrip(" \t")[-1:]) if pos > 0 else None
-        literal = unit.text[start:end].rstrip(" \t")
+        quote = _COMMAND_QUOTES.get(candidate[:pos].rstrip(_COMMAND_PADDING)[-1:]) if pos > 0 else None
+        literal = unit.text[start:end].rstrip(_COMMAND_PADDING)
         if quote:
             command, closed, _ = candidate[pos:].partition(quote)
-            if not closed or command.rstrip(" \t") != literal:
+            if not closed or command.rstrip(_COMMAND_PADDING) != literal:
                 return f"FormatKit: preserve command {literal}"
         if len(literal) > len(fragment.placeholder):
             if not re.search(re.escape(literal) + r"(?![\w-])", candidate):

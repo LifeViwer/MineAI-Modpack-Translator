@@ -52,7 +52,8 @@ class Backend183(unittest.TestCase):
             work = plan_locale_work('assets/test/lang/en_us.json', json.dumps({'help': source}),
                                     'ru_ru', None, 'force')
             for good in ('Введите « [#0#] join blue »', 'Введите «\t[#0#] join blue»',
-                         'Введите «[#0#] join blue\t»'):
+                         'Введите «[#0#] join blue\t»', 'Введите «\u00a0[#0#] join blue\u00a0»',
+                         'Введите «\u202f[#0#] join blue\u202f»'):
                 for extra in (' Steve', ''):
                     target = good.replace('blue', 'blue' + extra)
                     with self.subTest(source=source, target=target):
