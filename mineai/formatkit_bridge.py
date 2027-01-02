@@ -146,13 +146,24 @@ def plan_locale_work(
     )
 
 
+# Unquoted examples have no grammar: stop at common English prose transitions.
+_COMMAND_ARGS = re.compile(
+    r'(?:[ \t]+(?!(?:to|for|and|or|in|with|if|when|is|will|can|shows|displays|opens)\b)[A-Za-z0-9_-]+)+'
+)
+
+
 def _command_error(unit, candidate):
     # The locale adapter protects the command root, not its literal arguments.
     for fragment in unit.protected:
-        if fragment.value == '/omegamute':
-            literal = f"{fragment.placeholder} listen all"
-            command = re.compile(re.escape(literal) + r"(?![\w-])")
-            if command.search(unit.text) and not command.search(candidate):
+        if not fragment.value.startswith('/'):
+            continue
+        start = unit.text.find(fragment.placeholder)
+        if start < 0:
+            continue
+        args = _COMMAND_ARGS.match(unit.text, start + len(fragment.placeholder))
+        if args:
+            literal = unit.text[start:args.end()]
+            if not re.search(re.escape(literal) + r"(?![\w-])", candidate):
                 return f"FormatKit: preserve command {literal}"
     return None
 

@@ -38,11 +38,26 @@ class Backend183(unittest.TestCase):
                     self.assertEqual(json.loads(build_locale_output(work, {'key:help': bad}))['help'], source)
 
     def test_other_command_arguments(self):
-        for command in ('/other listen all', '/omegamute listen allies', '/omegamute shows help'):
-            work = plan_locale_work('assets/test/lang/en_us.json', json.dumps({'help': 'Try ' + command}),
+        for root, args, suffix in (('/other', 'listen all', ''), ('/omegamute', 'listen allies', ''),
+                                   ('/team', 'join red-team', ' to play.'), ('/warp', 'home', '!'),
+                                   ('/toggle', 'on', '')):
+            with self.subTest(root=root):
+                source = f'Try {root} {args}{suffix}'
+                work = plan_locale_work('assets/test/lang/en_us.json', json.dumps({'help': source}),
+                                        'ru_ru', None, 'force')
+                good = f'Введите [#0#] {args} для справки'
+                self.assertTrue(validate_locale_candidate(work, 'key:help', good)[0])
+                self.assertIn(f'{root} {args} для справки', build_locale_output(work, {'key:help': good}))
+                for bad in ('Введите [#0#] для справки', good.replace(args, args + 'x')):
+                    self.assertFalse(validate_locale_candidate(work, 'key:help', bad)[0])
+                    self.assertEqual(json.loads(build_locale_output(work, {'key:help': bad}))['help'], source)
+
+    def test_command_prose(self):
+        for source in ('/omegamute shows help', 'Try /omegamute shows help', 'Use /other for details'):
+            work = plan_locale_work('assets/test/lang/en_us.json', json.dumps({'help': source}),
                                     'ru_ru', None, 'force')
             good = 'Введите [#0#] для справки'
-            self.assertTrue(validate_locale_candidate(work, 'key:help', good)[0], command)
+            self.assertTrue(validate_locale_candidate(work, 'key:help', good)[0], source)
             self.assertIn('для справки', build_locale_output(work, {'key:help': good}))
 
     def test_compat(self):
