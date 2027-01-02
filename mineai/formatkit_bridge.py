@@ -152,6 +152,9 @@ _COMMAND_ARGS = re.compile(
 )
 
 
+_COMMAND_QUOTES = {"'": "'", '"': '"', "`": "`", "“": "”", "‘": "’", "«": "»"}
+
+
 def _command_error(unit, candidate):
     # The locale adapter protects the command root, not its literal arguments.
     for fragment in unit.protected:
@@ -161,9 +164,14 @@ def _command_error(unit, candidate):
         if start < 0:
             continue
         root_end = start + len(fragment.placeholder)
-        closing = {"'": "'", '"': '"', "`": "`", "“": "”", "‘": "’", "«": "»"}.get(unit.text[start - 1:start])
+        closing = _COMMAND_QUOTES.get(unit.text[start - 1:start])
         end = unit.text.find(closing, root_end) if closing else -1
-        if end < 0:
+        if end >= 0:
+            pos = candidate.find(fragment.placeholder)
+            quote = _COMMAND_QUOTES.get(candidate[pos - 1:pos]) if pos > 0 else None
+            if quote and candidate[pos:].partition(quote)[:2] != (unit.text[start:end], quote):
+                return f"FormatKit: preserve command {unit.text[start:end]}"
+        else:
             args = _COMMAND_ARGS.match(unit.text, root_end)
             if not args:
                 continue
