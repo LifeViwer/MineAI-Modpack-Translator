@@ -18,6 +18,15 @@ def plan(source):
 
 
 class Audit183(unittest.TestCase):
+    def test_transition_after_literal_argument(self):
+        work = plan('Try /team join in to play.')
+        for args in (' join in', ' join', ' join blue', ' join in Steve'):
+            text = 'Введите [#0#]' + args + ' для игры.'
+            good = args == ' join in'
+            self.assertEqual(validate_locale_candidate(work, 'key:help', text)[0], good)
+            self.assertEqual(json.loads(build_locale_output(work, {'key:help': text}))['help'],
+                             'Введите /team join in для игры.' if good else 'Try /team join in to play.')
+
     def test_commands(self):
         quotes = [('', ''), ("'", "'"), ('"', '"'), ('«', '»')]
         for command in ('/team join blue', '/team join in', '/execute if entity Steve run say hello',

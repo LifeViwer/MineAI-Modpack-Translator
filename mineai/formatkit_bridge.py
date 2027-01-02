@@ -146,12 +146,12 @@ def plan_locale_work(
     )
 
 
-# Treat a transition as prose only when it introduces more text. A final
-# token can itself be an argument; an initial "if" can start a condition.
+# Only an unambiguous prose suffix ends an example. In "join in to play"
+# the first transition is a literal, and "to play" introduces the explanation.
+_PROSE = r'(?:to|for|and|or|in|with|if|when|is|will|can|shows|displays|opens)'
 _COMMAND_ARGS = re.compile(
     r'(?:[ \t]+if(?=[ \t]+[A-Za-z0-9_-]))?'
-    r'(?:[ \t]+(?!(?:to|for|and|or|in|with|if|when|is|will|can|shows|displays|opens)'
-    r'(?=[ \t]+[A-Za-z0-9_-]))[A-Za-z0-9_-]+)+'
+    rf'(?:[ \t]+(?!{_PROSE}[ \t]+(?!{_PROSE}\b)[A-Za-z0-9_-])[A-Za-z0-9_-]+)+'
 )
 
 # Horizontal tab and Unicode space separators (Zs), never line breaks.

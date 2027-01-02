@@ -35,7 +35,7 @@
 
 ### Полный список изменений
 
-[Кандидат: v9.3.1-beta → BETAv18.3](https://github.com/LifeViwer/MineAI-Modpack-Translator/compare/v9.3.1-beta...9119c6097c8da32f7aa76acb2a4dbdc6f992e7d5)
+[PR №36: BETAv18.2 → BETAv18.3 (сборка 89)](https://github.com/LifeViwer/MineAI-Modpack-Translator/compare/f0cad01d35b5988d477a3c8464eb324b70403db3...81447f2785d88edee2fbd7da9260946634fa5b60)
 
 ## Unreleased — 10.0.0 - BETAv18.2
 
