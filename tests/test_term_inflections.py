@@ -30,6 +30,18 @@ class TermInflections(unittest.TestCase):
                 self.assertIsNone(term_conflict(terms, source, good))
                 self.assertIsNotNone(term_conflict(terms, source, bad))
 
+    def test_wall_compound_keeps_known_modifiers_and_material(self):
+        terms = {'corner': 'Угловой', 'red': 'Красный', 'brick': 'Кирпич',
+                 'wall': 'Стена', 'brick wall': 'Кирпичная ограда'}
+        source = 'Corner Red Brick Wall'
+        self.assertEqual(list(matches(terms, source)),
+                         [('corner', 'Угловой'), ('red', 'Красный'), ('brick wall', 'Кирпичная ограда')])
+        self.assertIsNone(term_conflict(terms, source, 'Угловая красная кирпичная ограда'))
+        for answer in ('Красная кирпичная ограда', 'Угловая синяя кирпичная ограда',
+                       'Угловая красная ограда', 'Угловая красная кирпичная стена',
+                       'Угловая красная кирпичная ограды', 'Угловая красная плитка из кирпича'):
+            self.assertIsNotNone(term_conflict(terms, source, answer), answer)
+
     def test_whole_words_and_agreement(self):
         for answer in ('кирпичной оградки', 'кирпичной ограждения', 'кирпичной стенки', 'ограды'):
             self.assertIsNotNone(term_conflict({'brick wall': 'Кирпичная ограда'}, 'Blue Brick Wall', answer))
