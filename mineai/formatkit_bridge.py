@@ -166,16 +166,13 @@ def _command_error(unit, candidate):
         root_end = start + len(fragment.placeholder)
         closing = _COMMAND_QUOTES.get(unit.text[start - 1:start])
         end = unit.text.find(closing, root_end) if closing else -1
-        if end >= 0:
-            pos = candidate.find(fragment.placeholder)
-            quote = _COMMAND_QUOTES.get(candidate[pos - 1:pos]) if pos > 0 else None
-            if quote and candidate[pos:].partition(quote)[:2] != (unit.text[start:end], quote):
-                return f"FormatKit: preserve command {unit.text[start:end]}"
-        else:
+        if end < 0:
             args = _COMMAND_ARGS.match(unit.text, root_end)
-            if not args:
-                continue
-            end = args.end()
+            end = args.end() if args else root_end
+        pos = candidate.find(fragment.placeholder)
+        quote = _COMMAND_QUOTES.get(candidate[pos - 1:pos]) if pos > 0 else None
+        if quote and candidate[pos:].partition(quote)[:2] != (unit.text[start:end], quote):
+            return f"FormatKit: preserve command {unit.text[start:end]}"
         if end > root_end:
             literal = unit.text[start:end]
             if not re.search(re.escape(literal) + r"(?![\w-])", candidate):

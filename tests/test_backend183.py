@@ -38,14 +38,14 @@ class Backend183(unittest.TestCase):
                     self.assertEqual(json.loads(build_locale_output(work, {'key:help': bad}))['help'], source)
 
     def test_quoted_command_extra_argument(self):
-        source = "Try '/team join blue'"
-        work = plan_locale_work('assets/test/lang/en_us.json', json.dumps({'help': source}),
-                                'ru_ru', None, 'force')
-        for good in ('Введите «[#0#] join blue»', 'Введите [#0#] join blue'):
-            self.assertTrue(validate_locale_candidate(work, 'key:help', good)[0])
-        bad = 'Введите «[#0#] join blue Steve»'
-        self.assertFalse(validate_locale_candidate(work, 'key:help', bad)[0])
-        self.assertEqual(json.loads(build_locale_output(work, {'key:help': bad}))['help'], source)
+        for source in ("Try '/team join blue'", 'Try /team join blue.'):
+            work = plan_locale_work('assets/test/lang/en_us.json', json.dumps({'help': source}),
+                                    'ru_ru', None, 'force')
+            for good in ('Введите «[#0#] join blue»', 'Введите [#0#] join blue'):
+                self.assertTrue(validate_locale_candidate(work, 'key:help', good)[0])
+            bad = 'Введите «[#0#] join blue Steve»'
+            self.assertFalse(validate_locale_candidate(work, 'key:help', bad)[0])
+            self.assertEqual(json.loads(build_locale_output(work, {'key:help': bad}))['help'], source)
 
     def test_other_command_arguments(self):
         for root, args, suffix in (('/other', 'listen all', ''), ('/omegamute', 'listen allies', ''),
