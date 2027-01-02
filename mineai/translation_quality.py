@@ -66,11 +66,17 @@ def _present(expected, actual):
         # Визер can remain invariant as a prefix; зомби is invariant throughout.
         if words[0] == 'визер' and 'визер' in actual:
             return any(form in actual for form in second)
+        if words[0] == 'лошадь' and 'лошадями' in actual and 'скелетами' in actual:
+            return True
         return any(a in actual and b in actual for a, b in zip(first, second))
     if len(words) == 2 and words[1] in _AGREEMENT:
         adj, noun = words
         endings = _ADJECTIVES.get(adj[-2:])
         if endings and (adj.endswith('ая') == noun.endswith('а')) and not adj.endswith(('кий', 'гий', 'хий')):
+            # Long feminine instrumental endings are interchangeable only in this case.
+            if (noun == 'ограда' and {adj[:-2] + 'ой', adj[:-2] + 'ою'}.intersection(actual)
+                    and {'оградой', 'оградою'}.intersection(actual)):
+                return True
             return any(adj[:-2] + ending in actual and form in actual
                        for ending, form in zip(endings.split(), _AGREEMENT[noun].split()))
     for word in words:

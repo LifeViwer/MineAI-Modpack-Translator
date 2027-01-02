@@ -146,11 +146,13 @@ def plan_locale_work(
     )
 
 
-# Unquoted examples have no grammar: stop at common English prose transitions.
+# Treat a transition as prose only when it introduces more text. A final
+# token can itself be an argument; an initial "if" can start a condition.
 _COMMAND_ARGS = re.compile(
-    r'(?:[ \t]+(?!(?:to|for|and|or|in|with|if|when|is|will|can|shows|displays|opens)\b)[A-Za-z0-9_-]+)+'
+    r'(?:[ \t]+if(?=[ \t]+[A-Za-z0-9_-]))?'
+    r'(?:[ \t]+(?!(?:to|for|and|or|in|with|if|when|is|will|can|shows|displays|opens)'
+    r'(?=[ \t]+[A-Za-z0-9_-]))[A-Za-z0-9_-]+)+'
 )
-
 
 # Horizontal tab and Unicode space separators (Zs), never line breaks.
 _COMMAND_PADDING = "\t \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u202f\u205f\u3000"
@@ -178,8 +180,11 @@ def _command_error(unit, candidate):
             command, closed, _ = candidate[pos:].partition(quote)
             if not closed or command.rstrip(_COMMAND_PADDING) != literal:
                 return f"FormatKit: preserve command {literal}"
-        if len(literal) > len(fragment.placeholder):
-            if not re.search(re.escape(literal) + r"(?![\w-])", candidate):
+        else:
+            # Even after quote removal, compare the whole example, not a prefix.
+            tail = pos + len(literal)
+            if (pos < 0 or not candidate.startswith(literal, pos)
+                    or re.match(r"[\w-]", candidate[tail:]) or _COMMAND_ARGS.match(candidate, tail)):
                 return f"FormatKit: preserve command {literal}"
     return None
 
