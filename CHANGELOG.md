@@ -26,11 +26,13 @@
 
 ### Validation and limitations
 
+- Offscreen Qt tests checked log autoscroll after redraws, not native Windows behavior. Direct commit, no PR. [e1b522c2669b11290e69e0bdeda67e7fff581aa4](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/e1b522c2669b11290e69e0bdeda67e7fff581aa4) · [tests/test_qt_windows_ux.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/e1b522c2669b11290e69e0bdeda67e7fff581aa4/tests/test_qt_windows_ux.py)
+- Synthetic glossary tests checked that Brick Wall retains its material and known modifiers. Validation rules are unchanged. Direct commit, no PR. [9dfa0b5d720d386ecccd44baf4b5acf27c0314c6](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/9dfa0b5d720d386ecccd44baf4b5acf27c0314c6) · [tests/test_term_inflections.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/9dfa0b5d720d386ecccd44baf4b5acf27c0314c6/tests/test_term_inflections.py)
 - Offline archive checks used a mock translator, not live generation or in-game testing. Direct commit, no PR. [27fbb7786514880a3010dc643346b7db710af64d](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/27fbb7786514880a3010dc643346b7db710af64d) · [tests/test_jar_inplace_safety.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/27fbb7786514880a3010dc643346b7db710af64d/tests/test_jar_inplace_safety.py)
 
 ### Full changelog
 
-[Candidate: v9.3.1-beta → BETAv18.3](https://github.com/LifeViwer/MineAI-Modpack-Translator/compare/v9.3.1-beta...27fbb7786514880a3010dc643346b7db710af64d)
+[Candidate: v9.3.1-beta → BETAv18.3](https://github.com/LifeViwer/MineAI-Modpack-Translator/compare/v9.3.1-beta...9dfa0b5d720d386ecccd44baf4b5acf27c0314c6)
 
 ## Unreleased — 10.0.0 - BETAv18.2
 

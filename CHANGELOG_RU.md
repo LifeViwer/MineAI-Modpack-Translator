@@ -26,11 +26,13 @@
 
 ### Проверки и ограничения
 
+- Тесты Qt без экрана проверили автопрокрутку журнала после перерисовки, но не поведение в Windows. Прямой коммит, без PR. [e1b522c2669b11290e69e0bdeda67e7fff581aa4](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/e1b522c2669b11290e69e0bdeda67e7fff581aa4) · [tests/test_qt_windows_ux.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/e1b522c2669b11290e69e0bdeda67e7fff581aa4/tests/test_qt_windows_ux.py)
+- На тестовом словаре проверено сохранение материала и известных определений в переводе Brick Wall. Правила проверки не изменились. Прямой коммит, без PR. [9dfa0b5d720d386ecccd44baf4b5acf27c0314c6](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/9dfa0b5d720d386ecccd44baf4b5acf27c0314c6) · [tests/test_term_inflections.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/9dfa0b5d720d386ecccd44baf4b5acf27c0314c6/tests/test_term_inflections.py)
 - Архивы проверены локально с имитацией перевода, без генерации моделью и проверки в игре. Прямой коммит, без PR. [27fbb7786514880a3010dc643346b7db710af64d](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/27fbb7786514880a3010dc643346b7db710af64d) · [tests/test_jar_inplace_safety.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/27fbb7786514880a3010dc643346b7db710af64d/tests/test_jar_inplace_safety.py)
 
 ### Полный список изменений
 
-[Кандидат: v9.3.1-beta → BETAv18.3](https://github.com/LifeViwer/MineAI-Modpack-Translator/compare/v9.3.1-beta...27fbb7786514880a3010dc643346b7db710af64d)
+[Кандидат: v9.3.1-beta → BETAv18.3](https://github.com/LifeViwer/MineAI-Modpack-Translator/compare/v9.3.1-beta...9dfa0b5d720d386ecccd44baf4b5acf27c0314c6)
 
 ## Unreleased — 10.0.0 - BETAv18.2
 
