@@ -51,6 +51,32 @@ class LocalServiceTests(unittest.TestCase):
         return result
 
     @patch.object(KoboldEngine, 'translate_batch')
+    def test_quantity_and_ctrl_only(self, engine):
+        values = {'a': 'Ctrl', 'b': '> [#0#] x[#1#]', 'c': 'x[#0#] [#1#]', 'd': '[#0#] x[#1#]',
+                  'e': 'Ctrl Modifier', 'f': 'Collect [#0#] x[#1#]'}
+        engine.return_value = {'e': 'Модификатор Ctrl', 'f': 'Соберите [#0#] x[#1#]'}
+        self.assertEqual(self.translate(values), dict(values, **engine.return_value))
+        self.assertEqual(set(engine.call_args.args[0]), {'e', 'f'})
+        self.assertEqual(self.counts, {'protected': 4, 'ok': 2})
+
+    @patch.object(KoboldEngine, '_request')
+    def test_createdeco_recheck(self, fake):
+        for locale, wall in [('en_us', 'Brick Wall'), ('ru_ru', 'Кирпичная ограда')]:
+            Path(locale + '.json').write_text(json.dumps({'block.minecraft.brick_wall': wall}), encoding='utf8')
+        fake.side_effect = ['{"a":"Кирпичный кирпич","b":"Готово"}', '{"a":"Красная кирпичная ограда"}']
+        with patch.dict(os.environ, {'MINEAI_MC_LANG_DIR': os.getcwd()}):
+            rows = {'a': 'Red Brick Wall', 'b': 'Done'}
+            expected = {'a': 'Красная кирпичная ограда', 'b': 'Готово'}
+            self.assertEqual(self.translate(rows, 'createdeco'), expected)
+            self.assertEqual(self.translate(rows, 'createdeco'), expected)
+        self.assertEqual(fake.call_count, 2)
+        prompt = fake.call_args.args[0]
+        self.assertEqual(json.loads(prompt.split('DATA:\n')[-1]), {'a': rows['a']})
+        self.assertIn('brick wall → Кирпичная ограда', prompt)
+        self.assertIn('Исправь ошибки', prompt)
+        self.assertNotIn('стена', prompt.casefold())
+
+    @patch.object(KoboldEngine, 'translate_batch')
     def test_preserve_exact_values_not_prose(self, engine):
         values = ['QuarryPlus', 'FastTransferLib', 'RebornCore', 'BetterF3', 'FPS / TPS (Alt+F3)',
                   '[#0#] °C', '[#0#] °F', 'Alt + [#0#]', 'Ctrl + [#0#]']

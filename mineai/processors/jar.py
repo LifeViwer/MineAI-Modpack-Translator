@@ -1,3 +1,4 @@
+import copy
 import json
 import os
 import re
@@ -108,7 +109,8 @@ class JarProcessor:
                                     target_lang["file"],
                                 )
                             ):
-                                zout.writestr(item, zin.read(item))
+                                # writestr changes header_offset; later reads need the original.
+                                zout.writestr(copy.copy(item), zin.read(item))
 
                         is_book_json = (
                             fl.endswith(".json")
@@ -174,7 +176,8 @@ class JarProcessor:
                                 )
                             )
                             if is_target and item.filename not in written_inplace:
-                                zout.writestr(item, zin.read(item))
+                                # writestr changes header_offset; later reads need the original.
+                                zout.writestr(copy.copy(item), zin.read(item))
                 finally:
                     if zout:
                         zout.close()

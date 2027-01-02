@@ -10,6 +10,7 @@ from mineai.constants import DEFAULT_OPENROUTER_MODEL, KOBOLD_MODELS_URL
 from mineai.engines.base import EngineCallbacks, EngineItem, TranslationEngine
 from mineai.engines.deepl import DeepLEngine
 from mineai.engines.google import GoogleEngine
+from mineai.engines.llm_v2 import marker_validation_error
 from mineai.engines.kobold import KoboldEngine
 from mineai.engines.openrouter import OpenRouterEngine
 from mineai.language_validation import (
@@ -55,9 +56,10 @@ def _count_fragment(text: str, fragment: str) -> int:
 
 def _preserve_original(text: str) -> bool:
     value = text.strip()
-    return value in {"QuarryPlus", "FastTransferLib", "RebornCore", "BetterF3"} or bool(
+    return value in {"Ctrl", "QuarryPlus", "FastTransferLib", "RebornCore", "BetterF3"} or bool(
         re.fullmatch(r"FPS\s*/\s*TPS\s*\(Alt\+F3\)|\[#\d+#\]\s*°[CF]|(?:Alt|Ctrl|Shift)\s*\+\s*\[#\d+#\]|"
-                     r"\[#\d+#\](?:\s*/\s*\[#\d+#\]\s*RF|x\s*\[#\d+#\])", value)
+                     r"\[#\d+#\]\s*/\s*\[#\d+#\]\s*RF|"
+                     r"(?:>\s*)?(?:\[#\d+#\]\s*x\s*\[#\d+#\]|x\s*\[#\d+#\]\s+\[#\d+#\])", value)
     )
 
 
@@ -101,7 +103,8 @@ def _validate_candidate(
     error = protected_fragment_error(item.mapping, candidate)
     if error:
         return False, error, False
-    error = structural_error(item.original, candidate)
+    # Imported and cached results bypass the LLM response parser.
+    error = marker_validation_error(candidate, item.original) or structural_error(item.original, candidate)
     if error:
         return False, error, False
     same_as_source = candidate.strip() == item.original.strip()

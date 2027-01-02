@@ -47,7 +47,9 @@ class DashboardTests(unittest.TestCase):
             w.engine_combo.setCurrentText('OpenRouter')
             self.assertEqual(w.check_button.text(), button)
             self.assertIn(missing, w.engine_ready_label.fullText())
-            self.assertIn(stamp, w.findChild(QLabel, 'VersionLabel').toolTip())
+            version = w.findChild(QLabel, 'VersionLabel')
+            self.assertIn(stamp, version.toolTip())
+            self.assertIn('#123 · aaaaaaaa', version.text())
             ui.settings.set_many('OPENROUTER', {'api_key': 'fake', 'model': 'mock'})
             w._after_settings_saved()
             for key in ('model', 'api_url'):
@@ -105,6 +107,33 @@ class DashboardTests(unittest.TestCase):
         wait_finished()
         self.assertIn('new-cache', w.resources_status.text())
         self.assertEqual(ui.settings.get('GENERAL', 'mc_lang_dir'), 'manual')
+
+    def test_active_model_and_long_cache_path_fit_sidebar(self):
+        w = self.window
+        model = 'vendor/' + 'model' * 18
+        ui.settings.set_many('OPENROUTER', {'api_key': 'fake', 'model': model})
+        ui.settings.set('GENERAL', 'mc_dir', '.')
+        w.engine_combo.setCurrentText('OpenRouter')
+        cache = Path('a' * 190)
+        w._terms_result = (w._terms_selection(), cache, None)
+        w._refresh_resources()
+        w.resize(1240, 760)
+        w.show()
+        w._lock_ui(True)
+        w._refresh_system_readiness()
+        self.app.processEvents()
+        self.assertIn(ui.t('task.running'), w.system_pill.label.text())
+        self.assertIn(model, w.engine_ready_label.fullText())
+        self.assertIn(str(cache), w.resources_status.toolTip())
+        for label in (w.engine_ready_label, w.resources_status):
+            self.assertLess(label.width(), w.width() // 2)
+            self.assertGreaterEqual(label.height(), label.heightForWidth(label.width()))
+        for button in (w.check_button, w.configure_button):
+            self.assertFalse(button.isEnabled())
+            self.assertGreaterEqual(button.width(), button.sizeHint().width())
+        w._lock_ui(False)
+        self.assertIn(ui.rt('probe.configured'), w.system_pill.label.text())
+        self.assertTrue(w.check_button.isEnabled())
 
     def test_sidebar_widths(self):
         w = self.window

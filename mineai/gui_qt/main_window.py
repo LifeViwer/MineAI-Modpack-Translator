@@ -57,7 +57,7 @@ from mineai.gui_qt.i18n_runtime import tr as rt
 from mineai.gui_qt.log_model import LogEntry, LogSegment, entry_from_message, matches_entry, split_translation_message
 from mineai.gui_qt.theme import theme_qss
 from mineai.gui_qt.view_model import ENGINE_OPTIONS, compact_runtime_status, dashboard_columns, detected_source_roots, engine_readiness, format_duration, outcome_breakdown, stats_from_snapshot
-from mineai.gui_qt.widgets import Card, ElidedLabel, HelpMarker, LabeledValue, ScrollSafeComboBox, ScrollSafeSpinBox, SegmentedProgressBar, StatCard, StatusPill
+from mineai.gui_qt.widgets import Card, ElidedLabel, WrappedLabel, HelpMarker, LabeledValue, ScrollSafeComboBox, ScrollSafeSpinBox, SegmentedProgressBar, StatCard, StatusPill
 
 
 def _resolve_icon_path() -> str | None:
@@ -209,7 +209,11 @@ class TranslatorQtWindow(QMainWindow):
         titles.setSpacing(0)
         title = QLabel(t("app.title"))
         title.setObjectName("AppTitle")
-        version = ElidedLabel(f"{__version__} · {build_stamp()}")
+        stamp = build_stamp()
+        parts = stamp.split(' · ')
+        short = f'{parts[0]} · {parts[2][:8]}' if len(parts) == 3 else stamp
+        version = QLabel(f"{__version__} · {short}")
+        version.setToolTip(f"{__version__} · {stamp}")
         version.setObjectName("VersionLabel")
         titles.addWidget(title)
         titles.addWidget(version)
@@ -344,18 +348,21 @@ class TranslatorQtWindow(QMainWindow):
 
         ready = QFrame()
         ready.setObjectName("ReadyBox")
-        ready_layout = QHBoxLayout(ready)
+        ready_layout = QVBoxLayout(ready)
         ready_layout.setContentsMargins(9, 6, 7, 6)
-        self.engine_ready_label = ElidedLabel(t("engine.checking"))
+        self.engine_ready_label = WrappedLabel(t("engine.checking"))
         self.engine_ready_label.setObjectName("ReadyText")
         configure = QPushButton(t("button.configure"))
-        configure.setFixedWidth(92)
+        self.configure_button = configure
+        actions = QHBoxLayout()
+        actions.addStretch()
         configure.clicked.connect(self._open_settings)
         ready_layout.addWidget(self.engine_ready_label, 1)
         self.check_button = QPushButton(rt('probe.button'))
         self.check_button.clicked.connect(self._check_model)
-        ready_layout.addWidget(self.check_button)
-        ready_layout.addWidget(configure)
+        actions.addWidget(self.check_button)
+        actions.addWidget(configure)
+        ready_layout.addLayout(actions)
         card.body.addWidget(ready)
 
         self.google_options = QWidget()
@@ -452,10 +459,7 @@ class TranslatorQtWindow(QMainWindow):
         self.refresh_button.clicked.connect(lambda: self._download_terms(True))
         card.body.addWidget(self.download_button)
         card.body.addWidget(self.refresh_button)
-        self.resources_status = QLabel()
-        self.resources_status.setTextFormat(Qt.TextFormat.PlainText)
-        self.resources_status.setWordWrap(True)
-        self.resources_status.setMinimumWidth(0)
+        self.resources_status = WrappedLabel()
         card.body.addWidget(self.resources_status)
         self.version_combo.currentTextChanged.connect(self._refresh_resources)
         self.language_combo.currentTextChanged.connect(self._refresh_resources)
@@ -802,7 +806,7 @@ class TranslatorQtWindow(QMainWindow):
         for button in (self.download_button, self.refresh_button, self.analyze_button, self.start_button):
             button.setEnabled(self._terms_pending is None and self.resources_button.isEnabled())
         self.resources_status.setText('\n'.join(lines))
-        self.resources_status.setToolTip(source.status)
+        self.resources_status.setToolTip('\n'.join([*lines, source.status]))
 
     def _refresh_folder_state(self) -> None:
         self._refresh_resources()
@@ -859,19 +863,23 @@ class TranslatorQtWindow(QMainWindow):
         ready, text = engine_readiness(settings, self.engine_combo.currentText())
         remote = self.engine_combo.currentText() == 'OpenRouter'
         self.check_button.setVisible(remote)
-        self.check_button.setEnabled(ready and self._probe_status != 'checking')
+        active = not self.engine_combo.isEnabled()
+        self.check_button.setEnabled(not active and ready and self._probe_status != 'checking')
         prefix = "✓ " if ready else "⚠ "
         if remote and not ready:
             prefix = rt('probe.unconfigured') + ' · '
         if remote and ready:
             prefix = rt('probe.' + self._probe_status) + ' · '
             ready = self._probe_status in ('configured', 'checking', 'connected')
-        self.engine_ready_label.setText(prefix + text)
+        self.engine_ready_label.setText((t("task.running") + " · " if active else prefix) + text)
         self.engine_ready_label.setObjectName("ReadyText" if ready else "WarningText")
         self.engine_ready_label.style().unpolish(self.engine_ready_label)
         self.engine_ready_label.style().polish(self.engine_ready_label)
 
     def _refresh_system_readiness(self, *_args) -> None:
+        if not self.engine_combo.isEnabled():
+            self.system_pill.set_ready(True, t("task.running"))
+            return
         raw = settings.get("GENERAL", "mc_dir").strip()
         if not raw or not Path(raw).is_dir():
             self.system_pill.set_ready(False, t("ready.folder"))
@@ -1120,6 +1128,7 @@ class TranslatorQtWindow(QMainWindow):
             button.setEnabled(not locked and self._terms_pending is None)
         for widget in (
             self.settings_button,
+            self.configure_button,
             self.prompts_button,
             self.migration_button,
             self.interface_language,
@@ -1139,6 +1148,8 @@ class TranslatorQtWindow(QMainWindow):
             widget.setEnabled(not locked)
         for button in self.mode_buttons.values():
             button.setEnabled(not locked)
+        self._show_engine_state()
+        self._refresh_system_readiness()
         self.pause_button.setEnabled(locked)
         self.stop_button.setEnabled(locked)
         self.pack_name.setEnabled((not locked) and self.output_rp.isChecked())

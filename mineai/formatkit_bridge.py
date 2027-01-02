@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, replace
 from typing import Callable, Mapping
 
@@ -145,6 +146,44 @@ def plan_locale_work(
     )
 
 
+# Unquoted examples have no grammar: stop at common English prose transitions.
+_COMMAND_ARGS = re.compile(
+    r'(?:[ \t]+(?!(?:to|for|and|or|in|with|if|when|is|will|can|shows|displays|opens)\b)[A-Za-z0-9_-]+)+'
+)
+
+
+# Horizontal tab and Unicode space separators (Zs), never line breaks.
+_COMMAND_PADDING = "\t \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u202f\u205f\u3000"
+_COMMAND_QUOTES = {"'": "'", '"': '"', "`": "`", "“": "”", "‘": "’", "«": "»"}
+
+
+def _command_error(unit, candidate):
+    # The locale adapter protects the command root, not its literal arguments.
+    for fragment in unit.protected:
+        if not fragment.value.startswith('/'):
+            continue
+        start = unit.text.find(fragment.placeholder)
+        if start < 0:
+            continue
+        root_end = start + len(fragment.placeholder)
+        closing = _COMMAND_QUOTES.get(unit.text[:start].rstrip(_COMMAND_PADDING)[-1:])
+        end = unit.text.find(closing, root_end) if closing else -1
+        if end < 0:
+            args = _COMMAND_ARGS.match(unit.text, root_end)
+            end = args.end() if args else root_end
+        pos = candidate.find(fragment.placeholder)
+        quote = _COMMAND_QUOTES.get(candidate[:pos].rstrip(_COMMAND_PADDING)[-1:]) if pos > 0 else None
+        literal = unit.text[start:end].rstrip(_COMMAND_PADDING)
+        if quote:
+            command, closed, _ = candidate[pos:].partition(quote)
+            if not closed or command.rstrip(_COMMAND_PADDING) != literal:
+                return f"FormatKit: preserve command {literal}"
+        if len(literal) > len(fragment.placeholder):
+            if not re.search(re.escape(literal) + r"(?![\w-])", candidate):
+                return f"FormatKit: preserve command {literal}"
+    return None
+
+
 def validate_locale_candidate(
     work: FormatKitLocaleWork,
     unit_id: str,
@@ -160,6 +199,9 @@ def validate_locale_candidate(
 
     if unit_id not in work.units_by_id:
         return False, f"FormatKit: unknown translation unit {unit_id}"
+    error = _command_error(work.units_by_id[unit_id], candidate)
+    if error:
+        return False, error
     try:
         work.planner.adapter.apply(work.plan.source_plan, {unit_id: candidate})
     except (ValidationError, ValueError) as exc:
@@ -186,7 +228,9 @@ def build_locale_output(
 
     values = dict(work.passthrough)
     for unit_id in work.pending:
-        values[unit_id] = translated.get(unit_id, work.units_by_id[unit_id].text)
+        unit = work.units_by_id[unit_id]
+        candidate = translated.get(unit_id, unit.text)
+        values[unit_id] = unit.text if _command_error(unit, candidate) else candidate
     try:
         return work.planner.build(work.plan, values)
     except (ValidationError, ValueError):

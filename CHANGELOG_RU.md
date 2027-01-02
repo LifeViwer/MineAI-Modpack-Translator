@@ -2,6 +2,38 @@
 
 [English](CHANGELOG.md) · [Шаблон релиза](docs/release-notes-template.md)
 
+## Unreleased — 10.0.0 - BETAv18.3
+
+### Главное
+
+- Проверка русского глоссария учитывает поддерживаемые формы слов и выявляет ошибки согласования прилагательных. Прямой коммит, без PR. [f57a216dbfad386ac32dc0a018447f047b30fa38](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/f57a216dbfad386ac32dc0a018447f047b30fa38) · [mineai/translation_quality.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/f57a216dbfad386ac32dc0a018447f047b30fa38/mineai/translation_quality.py)
+
+### Изменения
+
+- В Qt остаются видны сведения о модели, задаче и сборке. Версии приложения и тестовой сборки синхронизированы. Прямой коммит, без PR. [bec305af8b10870c799ded8f56d8ac3606e776f9](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/bec305af8b10870c799ded8f56d8ac3606e776f9) · [mineai/gui_qt/main_window.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/bec305af8b10870c799ded8f56d8ac3606e776f9/mineai/gui_qt/main_window.py) · [mineai/gui_qt/widgets.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/bec305af8b10870c799ded8f56d8ac3606e776f9/mineai/gui_qt/widgets.py) · [mineai/__init__.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/bec305af8b10870c799ded8f56d8ac3606e776f9/mineai/__init__.py) · [.github/workflows/tests.yml](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/bec305af8b10870c799ded8f56d8ac3606e776f9/.github/workflows/tests.yml)
+
+- Названия модов и количества распознаются с учётом контекста. Прямой коммит, без PR. [fcac495ab859e21fb6c713f56043b43148d58ad4](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/fcac495ab859e21fb6c713f56043b43148d58ad4) · [mineai/mod_labels.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/fcac495ab859e21fb6c713f56043b43148d58ad4/mineai/mod_labels.py) · [mineai/text_processing.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/fcac495ab859e21fb6c713f56043b43148d58ad4/mineai/text_processing.py)
+
+### Исправления
+
+- Проверка русского глоссария выявляет несогласованные падежи и числа в поддерживаемых составных названиях существ. Прямой коммит, без PR. [d9fad15351110e48942627650c98c1468b85404f](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/d9fad15351110e48942627650c98c1468b85404f) · [mineai/translation_quality.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/d9fad15351110e48942627650c98c1468b85404f/mineai/translation_quality.py)
+- При проверке и записи локализации команда `/omegamute listen all` сохраняется как в кавычках, так и без них. Прямой коммит, без PR. [03f3254938bfdcfed0209ec125290f173785a57d](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/03f3254938bfdcfed0209ec125290f173785a57d) · [mineai/formatkit_bridge.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/03f3254938bfdcfed0209ec125290f173785a57d/mineai/formatkit_bridge.py)
+- При переносе путей к кэшу и идентификаторов моделей на боковой панели виджет возвращает исходный текст без добавленных невидимых символов. Прямой коммит, без PR. [a9322ad7a5a4c50a01c8e39de9b687f028744960](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/a9322ad7a5a4c50a01c8e39de9b687f028744960) · [widgets.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/a9322ad7a5a4c50a01c8e39de9b687f028744960/mineai/gui_qt/widgets.py)
+
+- При переводе защищены знаки препинания и аргументы команд, маркеры в результатах из кэша проверяются повторно. Прямой коммит, без PR. [fcac495ab859e21fb6c713f56043b43148d58ad4](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/fcac495ab859e21fb6c713f56043b43148d58ad4) · [mineai/formatkit_bridge.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/fcac495ab859e21fb6c713f56043b43148d58ad4/mineai/formatkit_bridge.py) · [mineai/engines/service.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/fcac495ab859e21fb6c713f56043b43148d58ad4/mineai/engines/service.py) · [mineai/text_processing.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/fcac495ab859e21fb6c713f56043b43148d58ad4/mineai/text_processing.py)
+
+- Перевод книг на месте больше не вызывает ошибку ZIP при смещении предыдущих записей во время перезаписи. Прямой коммит, без PR. [27fbb7786514880a3010dc643346b7db710af64d](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/27fbb7786514880a3010dc643346b7db710af64d) · [mineai/processors/jar.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/27fbb7786514880a3010dc643346b7db710af64d/mineai/processors/jar.py)
+
+### Проверки и ограничения
+
+- Тесты Qt без экрана проверили автопрокрутку журнала после перерисовки, но не поведение в Windows. Прямой коммит, без PR. [e1b522c2669b11290e69e0bdeda67e7fff581aa4](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/e1b522c2669b11290e69e0bdeda67e7fff581aa4) · [tests/test_qt_windows_ux.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/e1b522c2669b11290e69e0bdeda67e7fff581aa4/tests/test_qt_windows_ux.py)
+- На тестовом словаре проверено сохранение материала и известных определений в переводе Brick Wall. Правила проверки не изменились. Прямой коммит, без PR. [9dfa0b5d720d386ecccd44baf4b5acf27c0314c6](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/9dfa0b5d720d386ecccd44baf4b5acf27c0314c6) · [tests/test_term_inflections.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/9dfa0b5d720d386ecccd44baf4b5acf27c0314c6/tests/test_term_inflections.py)
+- Архивы проверены локально с имитацией перевода, без генерации моделью и проверки в игре. Прямой коммит, без PR. [27fbb7786514880a3010dc643346b7db710af64d](https://github.com/LifeViwer/MineAI-Modpack-Translator/commit/27fbb7786514880a3010dc643346b7db710af64d) · [tests/test_jar_inplace_safety.py](https://github.com/LifeViwer/MineAI-Modpack-Translator/blob/27fbb7786514880a3010dc643346b7db710af64d/tests/test_jar_inplace_safety.py)
+
+### Полный список изменений
+
+[Кандидат: v9.3.1-beta → BETAv18.3](https://github.com/LifeViwer/MineAI-Modpack-Translator/compare/v9.3.1-beta...9dfa0b5d720d386ecccd44baf4b5acf27c0314c6)
+
 ## Unreleased — 10.0.0 - BETAv18.2
 
 ### Главное

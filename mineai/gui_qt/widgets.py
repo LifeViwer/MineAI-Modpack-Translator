@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from PyQt6.QtCore import QPointF, QRectF, Qt
 from PyQt6.QtGui import QColor, QPainter, QPen
 from PyQt6.QtWidgets import QComboBox, QFrame, QHBoxLayout, QLabel, QProgressBar, QSizePolicy, QSpinBox, QStyle, QStyleOptionSpinBox, QToolButton, QToolTip, QVBoxLayout, QWidget
@@ -75,6 +77,29 @@ class ScrollSafeSpinBox(QSpinBox):
         right = QPointF(center.x() + half_width, center.y() - direction * half_height)
         painter.drawLine(left, middle)
         painter.drawLine(middle, right)
+
+
+class WrappedLabel(QLabel):
+    """Allow long model IDs and cache paths to wrap inside the sidebar."""
+
+    def __init__(self, text: str = "") -> None:
+        super().__init__()
+        self.setTextFormat(Qt.TextFormat.PlainText)
+        self.setWordWrap(True)
+        self.setMinimumWidth(0)
+        self.setText(text)
+
+    def setText(self, text: str) -> None:
+        self._full_text = text
+        self.setToolTip(text)
+        super().setText(re.sub(r'(\S{28})(?=\S)', r'\1' + '\u200b', text))
+
+    def text(self) -> str:
+        """Return the literal value, not the soft breaks used by QLabel for layout."""
+        return self._full_text
+
+    def fullText(self) -> str:
+        return self._full_text
 
 
 class ElidedLabel(QLabel):

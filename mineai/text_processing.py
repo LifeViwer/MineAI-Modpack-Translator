@@ -22,7 +22,10 @@ FORMAT_PATTERN = re.compile(
     r"\{[^\}]+\}|"
     r"(?<=\])\([^)]+\)|"
     r"\]\([^)]+\)|"
-    r"!\[[^\]]*\]|"
+    # An exclamation before an SDK marker is punctuation, except in an
+    # inline/reference image. Consecutive SDK markers are not references.
+    r"!\[#\d+#\](?=\(|\[(?!#\d+#\]))|"
+    r"!\[(?!#\d+#\])[^\]]*\]|"
     r"\[[a-z0-9_.-]+:[a-z0-9_./-]+\]|"
     r"\[(?=[^\]\n]+\]\([^)]+\))|"
     r"\([a-z0-9_.-]+:[a-z0-9_./-]+\)|"

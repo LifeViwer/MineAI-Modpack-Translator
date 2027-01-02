@@ -53,8 +53,17 @@ class WheelSafetyTests(unittest.TestCase):
             window.resize(1240, 760)
             window.show()
             self.app.processEvents()
-            for index in range(250):
-                window.log_view.appendPlainText(f"existing line {index}")
+
+            # Resize redraws from the model, so view-only lines would disappear.
+            def push_batch(label):
+                for index in range(250):
+                    window._push_log_entry(
+                        entry_from_message("white", f"{label} {index}", "#E2E8F0"), persist=False
+                    )
+                self.app.processEvents()
+
+            push_batch("existing line")
+            window._render_log()
             self.app.processEvents()
             bar = window.log_view.verticalScrollBar()
             self.assertGreater(bar.maximum(), 0)
@@ -63,16 +72,16 @@ class WheelSafetyTests(unittest.TestCase):
             manual_position = max(0, bar.maximum() // 3)
             bar.setValue(manual_position)
             self.app.processEvents()
-            window._append_entry_to_view(
-                entry_from_message("white", "new line while autoscroll is disabled", "#E2E8F0")
-            )
+            push_batch("autoscroll disabled")
+            self.assertEqual(bar.value(), manual_position)
+            window._render_log()
             self.app.processEvents()
             self.assertEqual(bar.value(), manual_position)
 
             window.log_autoscroll.setChecked(True)
-            window._append_entry_to_view(
-                entry_from_message("white", "new line while autoscroll is enabled", "#E2E8F0")
-            )
+            push_batch("autoscroll enabled")
+            self.assertEqual(bar.value(), bar.maximum())
+            window._render_log()
             self.app.processEvents()
             self.assertEqual(bar.value(), bar.maximum())
         finally:

@@ -66,10 +66,10 @@ jobs:
         shell: pwsh
         run: |
           $exe = (Resolve-Path 'dist\MineAI_Translator.exe').Path
-          $version = '10.0.0 - BETAv18.2'
+          $version = '10.0.0 - BETAv18.3'
           $info = (Get-Item $exe).VersionInfo
           if ($info.FileVersion -cne $version -or $info.ProductVersion -cne $version -or
-              $info.FileVersionRaw -ne [version]'10.0.0.182' -or $info.ProductVersionRaw -ne [version]'10.0.0.182') {
+              $info.FileVersionRaw -ne [version]'10.0.0.183' -or $info.ProductVersionRaw -ne [version]'10.0.0.183') {
             throw "Unexpected EXE metadata: $info"
           }
           if ($info.Comments -cne (Get-Content build/build-stamp.txt -Raw -Encoding UTF8) -or
@@ -93,10 +93,10 @@ jobs:
           } finally {
             if (-not $app.HasExited) { taskkill /PID $app.Id /T /F }
           }
-      - name: Upload BETAv18.2 Windows build
+      - name: Upload BETAv18.3 Windows build
         uses: actions/upload-artifact@v4
         with:
-          name: MineAI-Translator-BETAv18.2-Windows
+          name: MineAI-Translator-BETAv18.3-Windows
           path: dist/MineAI_Translator.exe
           if-no-files-found: error
           retention-days: 14
